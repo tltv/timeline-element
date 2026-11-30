@@ -55,6 +55,8 @@ export class TimelineElement extends LitElement {
   private static readonly STYLE_CENTER: string =    "c-col";
   private static readonly STYLE_LAST: string =      "l-col";
   private static readonly STYLE_MEASURE: string =   "measure";
+  private static readonly STYLE_CURRENT: string =   "current";
+  private static readonly CURRENT_DAY_FORMAT: string = "yyyy-MM-dd";
 
   private readonly resolutionWeekDayblockWidth: number = 4;
 
@@ -119,7 +121,12 @@ export class TimelineElement extends LitElement {
   @property() monthNames: string[];
   @property() weekdayNames: string[];
 
+  /* When true, the resolution block (and the day row block) covering the current date/time is highlighted with 'current' style. */
+  @property({ reflect: true, type: Boolean }) currentDateVisible: boolean = false;
+
   private localeDataProvider: ILocaleDataProvider;
+  /* Current day formatted as 'yyyy-MM-dd' in the timeline's time zone. Refreshed before each fill. */
+  private currentDayString: string = null;
 
   /*
    * number of blocks in resolution range. Days for Day/Week resolution, Hours
@@ -280,6 +287,11 @@ export class TimelineElement extends LitElement {
 				background-color: var(--timeline-col-weekend, #ccc);
 			}
 
+			.col.current,
+			.day.current {
+				background-color: var(--timeline-col-current, #ffe082);
+			}
+
 			.col.measure {
 			    // Change min-width to adjust grid's cell width with day and hour-resolution.
 				//min-width: 40px;
@@ -344,6 +356,7 @@ export class TimelineElement extends LitElement {
         || changedProperties.has('monthRowVisible')
         || changedProperties.has('monthNames')
         || changedProperties.has('weekdayNames')
+        || changedProperties.has('currentDateVisible')
         ;
   }
 
@@ -645,7 +658,8 @@ export class TimelineElement extends LitElement {
     let day: string = this.getDay(date);
 
     return this.addBlock(currentDay, day, date, this.dayRowData, (day: string, key: string, date: Date) => {
-      this.addDayBlockElement(key, this.formatDayCaption(day, date));
+      let block: HTMLDivElement = this.addDayBlockElement(key, this.formatDayCaption(day, date));
+      block.dataset.day = this.localeDataProvider.formatDate(date, TimelineElement.CURRENT_DAY_FORMAT);
     });
   }
 
@@ -673,8 +687,8 @@ export class TimelineElement extends LitElement {
     this.createTimelineBlock(key, text, TimelineElement.STYLE_YEAR, this.yearRowData);
   }
 
-  addDayBlockElement(key: string, text: string) {
-    this.createTimelineBlock(key, text, TimelineElement.STYLE_DAY, this.dayRowData);
+  addDayBlockElement(key: string, text: string): HTMLDivElement {
+    return this.createTimelineBlock(key, text, TimelineElement.STYLE_DAY, this.dayRowData);
   }
 
   createTimelineBlock(key: string, text: string, styleSuffix: string, rowData: BlockRowData): HTMLDivElement {
@@ -1316,7 +1330,59 @@ export class TimelineElement extends LitElement {
     this.fillTimelineForResolution(this.internalInclusiveStartDateTime, this.internalInclusiveEndDateTime, 0);
   }
 
+  /**
+   * Re-applies 'current' style to the currently shown resolution blocks and day
+   * row blocks without rebuilding the timeline. Call this when the current day
+   * or hour changes.
+   */
+  public refreshCurrentDate() {
+    if (!this.localeDataProvider || !this.resolutionDiv || !this.internalInclusiveStartDateTime
+        || !this.internalInclusiveEndDateTime || this.resolutionDiv.childElementCount === 0) {
+      return;
+    }
+    this.fillVisibleTimeline();
+  }
+
+  updateCurrentDayString() {
+    this.currentDayString = (this.currentDateVisible && this.localeDataProvider)
+      ? this.localeDataProvider.formatDate(new Date(), TimelineElement.CURRENT_DAY_FORMAT)
+      : null;
+  }
+
+  isCurrentDay(date: Date): boolean {
+    return this.currentDayString != null && date != null
+      && this.localeDataProvider.formatDate(date, TimelineElement.CURRENT_DAY_FORMAT) === this.currentDayString;
+  }
+
+  isCurrentHour(date: Date): boolean {
+    if (!this.currentDateVisible || date == null) {
+      return false;
+    }
+    let now: number = Date.now();
+    return date.getTime() <= now && now < date.getTime() + DateTimeConstants.HOUR_INTERVAL;
+  }
+
+  setCurrentStyle(element: HTMLElement, current: boolean) {
+    if (current) {
+      element.classList.add(TimelineElement.STYLE_CURRENT);
+    } else {
+      element.classList.remove(TimelineElement.STYLE_CURRENT);
+    }
+  }
+
+  updateDayRowCurrentStyles() {
+    if (!this.isDayRowVisible()) {
+      return;
+    }
+    for (let entry of this.dayRowData.getBlockEntries()) {
+      let block: HTMLElement = <HTMLElement>entry[1];
+      this.setCurrentStyle(block, this.currentDayString != null && block.dataset.day === this.currentDayString);
+    }
+  }
+
   fillTimelineForResolution(startDate: Date, endDate: Date, left: number) {
+    this.updateCurrentDayString();
+    this.updateDayRowCurrentStyles();
     if (this.resolution === Resolution.Day || this.resolution === Resolution.Week) {
       this.fillTimelineForDayResolution(startDate, endDate, left);
     } else if (this.resolution == Resolution.Hour) {
@@ -1822,6 +1888,7 @@ export class TimelineElement extends LitElement {
     } else {
       resBlock.classList.remove(TimelineElement.STYLE_WEEKEND);
     }
+    this.setCurrentStyle(resBlock, this.isCurrentDay(date));
 
     if (this.setPositionForEachBlock && this.isTimelineOverflowingHorizontally()) {
       resBlock.style.position = "relative";
@@ -1846,6 +1913,12 @@ export class TimelineElement extends LitElement {
       }
 
       resBlock.classList.remove(TimelineElement.STYLE_FIRST, TimelineElement.STYLE_LAST);
+      // block is (re)filled starting from its first visible day; clear old state.
+      this.setCurrentStyle(resBlock, false);
+    }
+
+    if (this.isCurrentDay(date) && this.isValidChildIndex(index, this.resolutionDiv.childElementCount)) {
+      this.setCurrentStyle(<HTMLElement>this.resolutionDiv.childNodes.item(index), true);
     }
 
     if (firstWeek && (weekDay === Weekday.Last || lastBlock)) {
@@ -1875,6 +1948,7 @@ export class TimelineElement extends LitElement {
       resBlock.classList.remove(TimelineElement.STYLE_EVEN);
 
     }
+    this.setCurrentStyle(resBlock, this.isCurrentHour(date));
 
     if (this.firstDay && (hourCounter == 24 || lastBlock)) {
       this.firstDay = false;

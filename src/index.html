@@ -61,5 +61,38 @@
                         enddatetime="2020-12-31T23">
       </timeline-element>
     </div>
+
+    <!-- currentDateVisible demos. Date range is set around today by the script below. -->
+    <div class="wrapperWithScrollbar">
+      <timeline-element class="currentDateDemo" resolution="Day" currentdatevisible></timeline-element>
+    </div>
+
+    <div class="wrapperWithScrollbar">
+      <timeline-element class="currentDateDemo" resolution="Week" currentdatevisible></timeline-element>
+    </div>
+
+    <div class="wrapperWithScrollbar">
+      <timeline-element class="currentDateDemo currentDateHourDemo" resolution="Hour" currentdatevisible></timeline-element>
+    </div>
+
+    <script>
+      (function() {
+        const pad = (n) => String(n).padStart(2, '0');
+        const day = (d) => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+        const now = new Date();
+        const start = new Date(now.getTime() - 3 * 24 * 3600 * 1000);
+        const end = new Date(now.getTime() + 3 * 24 * 3600 * 1000);
+        const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+        document.querySelectorAll('timeline-element.currentDateDemo').forEach((timeline) => {
+          const hour = timeline.classList.contains('currentDateHourDemo');
+          timeline.timeZone = timeZone;
+          timeline.startDateTime = day(start) + (hour ? 'T00' : '');
+          timeline.endDateTime = day(end) + (hour ? 'T23' : '');
+        });
+        // Move the highlight when the hour or day changes.
+        setInterval(() => document.querySelectorAll('timeline-element.currentDateDemo')
+          .forEach((timeline) => timeline.refreshCurrentDate && timeline.refreshCurrentDate()), 60 * 1000);
+      })();
+    </script>
   </body>
 </html>
