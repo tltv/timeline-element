@@ -57,6 +57,8 @@ export class TimelineElement extends LitElement {
   private static readonly STYLE_MEASURE: string =   "measure";
   private static readonly STYLE_CURRENT: string =   "current";
   private static readonly CURRENT_DAY_FORMAT: string = "yyyy-MM-dd";
+  // Offset is included to tell apart the repeated hour when daylight saving time ends.
+  private static readonly CURRENT_HOUR_FORMAT: string = "yyyy-MM-dd HH xxx";
 
   private readonly resolutionWeekDayblockWidth: number = 4;
 
@@ -127,6 +129,7 @@ export class TimelineElement extends LitElement {
   private localeDataProvider: ILocaleDataProvider;
   /* Current day formatted as 'yyyy-MM-dd' in the timeline's time zone. Refreshed before each fill. */
   private currentDayString: string = null;
+  private currentHourString: string = null;
 
   /*
    * number of blocks in resolution range. Days for Day/Week resolution, Hours
@@ -1347,6 +1350,9 @@ export class TimelineElement extends LitElement {
     this.currentDayString = (this.currentDateVisible && this.localeDataProvider)
       ? this.localeDataProvider.formatDate(new Date(), TimelineElement.CURRENT_DAY_FORMAT)
       : null;
+    this.currentHourString = (this.currentDateVisible && this.localeDataProvider)
+      ? this.localeDataProvider.formatDate(new Date(), TimelineElement.CURRENT_HOUR_FORMAT)
+      : null;
   }
 
   isCurrentDay(date: Date): boolean {
@@ -1355,11 +1361,10 @@ export class TimelineElement extends LitElement {
   }
 
   isCurrentHour(date: Date): boolean {
-    if (!this.currentDateVisible || date == null) {
-      return false;
-    }
-    let now: number = Date.now();
-    return date.getTime() <= now && now < date.getTime() + DateTimeConstants.HOUR_INTERVAL;
+    // Compare the hour bucket in the configured time zone, so the result does
+    // not depend on where inside the hour the given date falls.
+    return this.currentHourString != null && date != null
+      && this.localeDataProvider.formatDate(date, TimelineElement.CURRENT_HOUR_FORMAT) === this.currentHourString;
   }
 
   setCurrentStyle(element: HTMLElement, current: boolean) {
