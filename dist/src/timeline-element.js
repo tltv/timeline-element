@@ -53,6 +53,11 @@ export let TimelineElement = TimelineElement_1 = class TimelineElement extends L
         this.twelveHourClock = false;
         this.monthRowVisible = true;
         this.yearRowVisible = true;
+        /* When true, the resolution block (and the day row block) covering the current date/time is highlighted with 'current' style. */
+        this.currentDateVisible = false;
+        /* Current day formatted as 'yyyy-MM-dd' in the timeline's time zone. Refreshed before each fill. */
+        this.currentDayString = null;
+        this.currentHourString = null;
         /*
          * number of blocks in resolution range. Days for Day/Week resolution, Hours
          * for hour resolution..
@@ -185,6 +190,11 @@ export let TimelineElement = TimelineElement_1 = class TimelineElement extends L
 				background-color: var(--timeline-col-weekend, #ccc);
 			}
 
+			.col.current,
+			.day.current {
+				background-color: var(--timeline-col-current, #ffe082);
+			}
+
 			.col.measure {
 			    // Change min-width to adjust grid's cell width with day and hour-resolution.
 				//min-width: 40px;
@@ -243,7 +253,8 @@ export let TimelineElement = TimelineElement_1 = class TimelineElement extends L
             || changedProperties.has('yearRowVisible')
             || changedProperties.has('monthRowVisible')
             || changedProperties.has('monthNames')
-            || changedProperties.has('weekdayNames');
+            || changedProperties.has('weekdayNames')
+            || changedProperties.has('currentDateVisible');
     }
     willUpdate(changedProps) {
         if (changedProps.has('resolution')) {
@@ -514,7 +525,8 @@ export let TimelineElement = TimelineElement_1 = class TimelineElement extends L
     addDayBlock(currentDay, date) {
         let day = this.getDay(date);
         return this.addBlock(currentDay, day, date, this.dayRowData, (day, key, date) => {
-            this.addDayBlockElement(key, this.formatDayCaption(day, date));
+            let block = this.addDayBlockElement(key, this.formatDayCaption(day, date));
+            block.dataset.day = this.localeDataProvider.formatDate(date, TimelineElement_1.CURRENT_DAY_FORMAT);
         });
     }
     addMonthBlock(currentMonth, date) {
@@ -536,7 +548,7 @@ export let TimelineElement = TimelineElement_1 = class TimelineElement extends L
         this.createTimelineBlock(key, text, TimelineElement_1.STYLE_YEAR, this.yearRowData);
     }
     addDayBlockElement(key, text) {
-        this.createTimelineBlock(key, text, TimelineElement_1.STYLE_DAY, this.dayRowData);
+        return this.createTimelineBlock(key, text, TimelineElement_1.STYLE_DAY, this.dayRowData);
     }
     createTimelineBlock(key, text, styleSuffix, rowData) {
         let div = document.createElement('div');
@@ -1099,7 +1111,56 @@ export let TimelineElement = TimelineElement_1 = class TimelineElement extends L
         this.style.setProperty("--timeline-col-left", "0px");
         this.fillTimelineForResolution(this.internalInclusiveStartDateTime, this.internalInclusiveEndDateTime, 0);
     }
+    /**
+     * Re-applies 'current' style to the currently shown resolution blocks and day
+     * row blocks without rebuilding the timeline. Call this when the current day
+     * or hour changes.
+     */
+    refreshCurrentDate() {
+        if (!this.localeDataProvider || !this.resolutionDiv || !this.internalInclusiveStartDateTime
+            || !this.internalInclusiveEndDateTime || this.resolutionDiv.childElementCount === 0) {
+            return;
+        }
+        this.fillVisibleTimeline();
+    }
+    updateCurrentDayString() {
+        this.currentDayString = (this.currentDateVisible && this.localeDataProvider)
+            ? this.localeDataProvider.formatDate(new Date(), TimelineElement_1.CURRENT_DAY_FORMAT)
+            : null;
+        this.currentHourString = (this.currentDateVisible && this.localeDataProvider)
+            ? this.localeDataProvider.formatDate(new Date(), TimelineElement_1.CURRENT_HOUR_FORMAT)
+            : null;
+    }
+    isCurrentDay(date) {
+        return this.currentDayString != null && date != null
+            && this.localeDataProvider.formatDate(date, TimelineElement_1.CURRENT_DAY_FORMAT) === this.currentDayString;
+    }
+    isCurrentHour(date) {
+        // Compare the hour bucket in the configured time zone, so the result does
+        // not depend on where inside the hour the given date falls.
+        return this.currentHourString != null && date != null
+            && this.localeDataProvider.formatDate(date, TimelineElement_1.CURRENT_HOUR_FORMAT) === this.currentHourString;
+    }
+    setCurrentStyle(element, current) {
+        if (current) {
+            element.classList.add(TimelineElement_1.STYLE_CURRENT);
+        }
+        else {
+            element.classList.remove(TimelineElement_1.STYLE_CURRENT);
+        }
+    }
+    updateDayRowCurrentStyles() {
+        if (!this.isDayRowVisible()) {
+            return;
+        }
+        for (let entry of this.dayRowData.getBlockEntries()) {
+            let block = entry[1];
+            this.setCurrentStyle(block, this.currentDayString != null && block.dataset.day === this.currentDayString);
+        }
+    }
     fillTimelineForResolution(startDate, endDate, left) {
+        this.updateCurrentDayString();
+        this.updateDayRowCurrentStyles();
         if (this.resolution === Resolution.Day || this.resolution === Resolution.Week) {
             this.fillTimelineForDayResolution(startDate, endDate, left);
         }
@@ -1577,6 +1638,7 @@ export let TimelineElement = TimelineElement_1 = class TimelineElement extends L
         else {
             resBlock.classList.remove(TimelineElement_1.STYLE_WEEKEND);
         }
+        this.setCurrentStyle(resBlock, this.isCurrentDay(date));
         if (this.setPositionForEachBlock && this.isTimelineOverflowingHorizontally()) {
             resBlock.style.position = "relative";
             resBlock.style.left = left + "px";
@@ -1596,6 +1658,11 @@ export let TimelineElement = TimelineElement_1 = class TimelineElement extends L
                 resBlock.style.left = left + "px";
             }
             resBlock.classList.remove(TimelineElement_1.STYLE_FIRST, TimelineElement_1.STYLE_LAST);
+            // block is (re)filled starting from its first visible day; clear old state.
+            this.setCurrentStyle(resBlock, false);
+        }
+        if (this.isCurrentDay(date) && this.isValidChildIndex(index, this.resolutionDiv.childElementCount)) {
+            this.setCurrentStyle(this.resolutionDiv.childNodes.item(index), true);
         }
         if (firstWeek && (weekDay === Weekday.Last || lastBlock)) {
             let firstEl = this.resolutionDiv.firstElementChild;
@@ -1623,6 +1690,7 @@ export let TimelineElement = TimelineElement_1 = class TimelineElement extends L
         else {
             resBlock.classList.remove(TimelineElement_1.STYLE_EVEN);
         }
+        this.setCurrentStyle(resBlock, this.isCurrentHour(date));
         if (this.firstDay && (hourCounter == 24 || lastBlock)) {
             this.firstDay = false;
             this.firstResBlockCount = index + 1;
@@ -1650,6 +1718,10 @@ TimelineElement.STYLE_FIRST = "f-col";
 TimelineElement.STYLE_CENTER = "c-col";
 TimelineElement.STYLE_LAST = "l-col";
 TimelineElement.STYLE_MEASURE = "measure";
+TimelineElement.STYLE_CURRENT = "current";
+TimelineElement.CURRENT_DAY_FORMAT = "yyyy-MM-dd";
+// Offset is included to tell apart the repeated hour when daylight saving time ends.
+TimelineElement.CURRENT_HOUR_FORMAT = "yyyy-MM-dd HH xxx";
 __decorate([
     property({
         reflect: true,
@@ -1728,6 +1800,9 @@ __decorate([
 __decorate([
     property()
 ], TimelineElement.prototype, "weekdayNames", void 0);
+__decorate([
+    property({ reflect: true, type: Boolean })
+], TimelineElement.prototype, "currentDateVisible", void 0);
 __decorate([
     query('#resolutionDiv')
 ], TimelineElement.prototype, "resolutionDiv", void 0);

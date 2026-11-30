@@ -44,6 +44,9 @@ export declare class TimelineElement extends LitElement {
     private static readonly STYLE_CENTER;
     private static readonly STYLE_LAST;
     private static readonly STYLE_MEASURE;
+    private static readonly STYLE_CURRENT;
+    private static readonly CURRENT_DAY_FORMAT;
+    private static readonly CURRENT_HOUR_FORMAT;
     private readonly resolutionWeekDayblockWidth;
     resolution: Resolution;
     startDateTime: string;
@@ -68,7 +71,10 @@ export declare class TimelineElement extends LitElement {
     yearRowVisible: boolean;
     monthNames: string[];
     weekdayNames: string[];
+    currentDateVisible: boolean;
     private localeDataProvider;
+    private currentDayString;
+    private currentHourString;
     private blocksInRange;
     private resolutionBlockCount;
     private firstResBlockCount;
@@ -167,7 +173,7 @@ export declare class TimelineElement extends LitElement {
     addYearBlock(currentYear: string, date: Date): string;
     addMonthBlockElement(key: string, text: string): void;
     addYearBlockElement(key: string, text: string): void;
-    addDayBlockElement(key: string, text: string): void;
+    addDayBlockElement(key: string, text: string): HTMLDivElement;
     createTimelineBlock(key: string, text: string, styleSuffix: string, rowData: BlockRowData): HTMLDivElement;
     formatDayCaption(day: string, date: Date): string;
     formatYearCaption(year: string, date: Date): string;
@@ -307,6 +313,17 @@ export declare class TimelineElement extends LitElement {
     fillVisibleTimeline(): void;
     showResolutionBlocksOnView(): void;
     showAllResolutionBlocks(): void;
+    /**
+     * Re-applies 'current' style to the currently shown resolution blocks and day
+     * row blocks without rebuilding the timeline. Call this when the current day
+     * or hour changes.
+     */
+    refreshCurrentDate(): void;
+    updateCurrentDayString(): void;
+    isCurrentDay(date: Date): boolean;
+    isCurrentHour(date: Date): boolean;
+    setCurrentStyle(element: HTMLElement, current: boolean): void;
+    updateDayRowCurrentStyles(): void;
     fillTimelineForResolution(startDate: Date, endDate: Date, left: number): void;
     isFirstResBlockShort(): boolean;
     isLastResBlockShort(): boolean;
