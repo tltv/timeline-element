@@ -36,6 +36,8 @@ export declare class TimelineElement extends LitElement {
     private static readonly STYLE_YEAR;
     private static readonly STYLE_DAY;
     private static readonly STYLE_WEEK;
+    private static readonly STYLE_MONTH_RES;
+    private static readonly STYLE_YEAR_RES;
     private static readonly STYLE_RESOLUTION;
     private static readonly STYLE_EVEN;
     private static readonly STYLE_WEEKEND;
@@ -48,6 +50,10 @@ export declare class TimelineElement extends LitElement {
     private static readonly CURRENT_DAY_FORMAT;
     private static readonly CURRENT_HOUR_FORMAT;
     private readonly resolutionWeekDayblockWidth;
+    private readonly resolutionMonthDayblockWidth;
+    private readonly resolutionYearDayblockWidth;
+    private static readonly AVERAGE_DAYS_IN_MONTH;
+    private static readonly AVERAGE_DAYS_IN_YEAR;
     resolution: Resolution;
     startDateTime: string;
     endDateTime: string;
@@ -79,6 +85,9 @@ export declare class TimelineElement extends LitElement {
     private resolutionBlockCount;
     private firstResBlockCount;
     private lastResBlockCount;
+    private resBlockDayCounts;
+    private resBlockStartDates;
+    private resBlockKeys;
     private firstDay;
     private timelineOverflowingHorizontally;
     private monthFormat;
@@ -148,6 +157,11 @@ export declare class TimelineElement extends LitElement {
     registerHourResolutionBlock(): void;
     registerDayResolutionBlock(): void;
     registerWeekResolutionBlock(index: number, weekDay: Weekday, lastBlock: boolean, firstWeek: boolean): void;
+    registerMonthOrYearResolutionBlock(index: number, date: Date): void;
+    getMonthOrYearResolutionBlockKey(date: Date): string;
+    isMonthOrYearResolution(): boolean;
+    isYearRowVisible(): boolean;
+    isMonthRowVisible(): boolean;
     timelineBlocks(rowData: BlockRowData, style: string): import("lit-html").TemplateResult<1>[];
     /**
    * Returns true if Widget is set to calculate widths by itself. Default is
@@ -310,6 +324,8 @@ export declare class TimelineElement extends LitElement {
     createHourResolutionBlock(): HTMLDivElement;
     createDayResolutionBlock(): HTMLDivElement;
     createWeekResolutionBlock(): HTMLDivElement;
+    createMonthResolutionBlock(): HTMLDivElement;
+    createYearResolutionBlock(): HTMLDivElement;
     fillVisibleTimeline(): void;
     showResolutionBlocksOnView(): void;
     showAllResolutionBlocks(): void;
@@ -349,6 +365,7 @@ export declare class TimelineElement extends LitElement {
     adjustLeftPositionForDateDetection(left: number): number;
     createCalcCssValue(v: number, multiplier: number): string;
     updateResolutionBlockWidths(pct: string): void;
+    updateMonthOrYearResolutionBlockWidths(): void;
     getWidth(multiplier: number): string;
     setWidth(element: HTMLElement, multiplier: number): void;
     setWidthPct(resBlockWidthPx: number, pct: string, element: HTMLElement): void;
@@ -357,6 +374,8 @@ export declare class TimelineElement extends LitElement {
     setCssPercentageWidthFor(element: HTMLElement, nValue: number, pct: string): void;
     getPercentageWidthString(nValue: number, pct: string): string;
     getWidthStyleValue(pct: string): string;
+    fillTimelineForMonthOrYearResolution(): void;
+    fillMonthOrYearResolutionBlock(resBlock: HTMLElement, date: Date, even: boolean, current: boolean): void;
     fillTimelineForHourResolution(startDate: Date, endDate: Date, left: number): void;
     fillTimelineForDayResolution(startDate: Date, endDate: Date, left: number): void;
     logIndexOutOfBounds(indexName: string, index: number, childCount: number): void;
