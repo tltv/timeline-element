@@ -147,10 +147,10 @@ export let TimelineElement = TimelineElement_1 = class TimelineElement extends L
 
 			.month:nth-of-type(even),
 			.day:nth-of-type(even) {
-			    background-color: #ddd;
+			    background-color: var(--timeline-row-even-background, #ddd);
 			}
 			.col.even {
-			    background-color: #ccc;
+			    background-color: var(--timeline-col-even-background-color, #ccc);
 			}
 
 			.col {
