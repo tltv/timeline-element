@@ -20,17 +20,3 @@ customized with the following CSS custom properties (defaults in parentheses):
 | `--timeline-col-even-background-color` (`#ccc`) | Background of even resolution blocks. |
 | `--timeline-col-weekend` (`#ccc`) | Background of weekend resolution blocks. |
 | `--timeline-col-font-size` (`10px`) | Font size of resolution blocks. |
-
-The defaults are unchanged from earlier versions, so existing styling keeps working.
-Custom properties inherit through shadow DOM boundaries, so they can also be set
-on a host element such as `gantt-element`. Example dark theme:
-
-```css
-html[theme~="dark"] {
-  --timeline-row-background: var(--lumo-shade-70pct);
-  --timeline-row-even-background: var(--lumo-shade-60pct);
-  --timeline-col-background-color: var(--lumo-shade-70pct);
-  --timeline-col-even-background-color: var(--lumo-shade-60pct);
-  --timeline-col-weekend: var(--lumo-shade-40pct);
-}
-```
