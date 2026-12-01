@@ -649,9 +649,10 @@ export class TimelineElement extends LitElement {
     return this.yearRowVisible && this.resolution !== Resolution.Year;
   }
 
-  /* Month row is hidden with Month resolution as the resolution row shows months already. */
+  /* Month row is hidden with Month and Year resolutions: Month resolution row shows months already,
+   * and Year resolution shows a single year row. */
   isMonthRowVisible(): boolean {
-    return this.monthRowVisible && this.resolution !== Resolution.Month;
+    return this.monthRowVisible && !this.isMonthOrYearResolution();
   }
 
   timelineBlocks(rowData: BlockRowData, style: string) {
