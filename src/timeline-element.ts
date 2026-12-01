@@ -47,6 +47,8 @@ export class TimelineElement extends LitElement {
   private static readonly STYLE_YEAR: string =      "year";
   private static readonly STYLE_DAY: string =       "day";
   private static readonly STYLE_WEEK: string =      "w";
+  private static readonly STYLE_MONTH_RES: string = "m";
+  private static readonly STYLE_YEAR_RES: string =  "y";
   private static readonly STYLE_RESOLUTION: string = "resolution";
   private static readonly STYLE_EVEN: string =      "even";
   private static readonly STYLE_WEEKEND: string =   "weekend";
@@ -61,6 +63,13 @@ export class TimelineElement extends LitElement {
   private static readonly CURRENT_HOUR_FORMAT: string = "yyyy-MM-dd HH xxx";
 
   private readonly resolutionWeekDayblockWidth: number = 4;
+  /* Default minimum width (px) of one day inside a month resolution block. */
+  private readonly resolutionMonthDayblockWidth: number = 4;
+  /* Default minimum width (px) of one day inside a year resolution block. */
+  private readonly resolutionYearDayblockWidth: number = 1;
+  /* Average day counts used to convert a measured month/year block width to a day width. */
+  private static readonly AVERAGE_DAYS_IN_MONTH: number = 30;
+  private static readonly AVERAGE_DAYS_IN_YEAR: number = 365;
 
   @property({ 
     reflect: true,
@@ -132,17 +141,27 @@ export class TimelineElement extends LitElement {
   private currentHourString: string = null;
 
   /*
-   * number of blocks in resolution range. Days for Day/Week resolution, Hours
-   * for hour resolution..
+   * number of blocks in resolution range. Days for Day/Week/Month/Year
+   * resolution, Hours for hour resolution..
    */
   private blocksInRange: number = 0;
   /*
    * number of elements in resolution range. Same as blocksInRange for
-   * Day/Hour resolution. blocksInRange / 7 for Week resolution.
+   * Day/Hour resolution. blocksInRange / 7 for Week resolution. Number of
+   * (partial) months/years for Month/Year resolution.
    */
   private resolutionBlockCount: number = 0;
   private firstResBlockCount: number = 0;
   private lastResBlockCount: number = 0;
+  /*
+   * Month/Year resolution only: number of days in each resolution block, the
+   * date of the first day in each block and a key ('yyyy-MM' or 'yyyy')
+   * identifying the block. Blocks have variable length (28-31 or 365-366 days,
+   * first and last block may be partial).
+   */
+  private resBlockDayCounts: number[] = [];
+  private resBlockStartDates: Date[] = [];
+  private resBlockKeys: string[] = [];
   private firstDay: boolean;
   private timelineOverflowingHorizontally: boolean;
   private monthFormat: string;
@@ -282,7 +301,9 @@ export class TimelineElement extends LitElement {
 				width: var(--timeline-col-last-width);
       }
       
-			.col.w {
+			.col.w,
+			.col.m,
+			.col.y {
 				text-align: left;
 			}
 
@@ -302,6 +323,14 @@ export class TimelineElement extends LitElement {
 			.col.w.measure {
 				// Change min-width to adjust grid's cell width with week-resolution.
 				//min-width: 70px;
+			}
+			.col.m.measure {
+				// Change min-width to adjust grid's cell width with month-resolution (width of a 30 day month).
+				//min-width: 120px;
+			}
+			.col.y.measure {
+				// Change min-width to adjust grid's cell width with year-resolution (width of a 365 day year).
+				//min-width: 365px;
 			}
 
 			.row {
@@ -327,14 +356,14 @@ export class TimelineElement extends LitElement {
   }
   
   yearBlocks() {
-    if (this.yearRowVisible) {
+    if (this.isYearRowVisible()) {
       return this.timelineBlocks(this.yearRowData, TimelineElement.STYLE_YEAR);
     }
     return nothing;
   }
 
   monthBlocks() {
-    if (this.monthRowVisible) {
+    if (this.isMonthRowVisible()) {
       return this.timelineBlocks(this.monthRowData, TimelineElement.STYLE_MONTH);
     }
     return nothing;
@@ -392,7 +421,8 @@ export class TimelineElement extends LitElement {
     if(!(this.resolution) || !this.internalInclusiveStartDateTime || !this.internalInclusiveEndDateTime) {
       return;
     }
-    if (this.resolution !== Resolution.Day && this.resolution !== Resolution.Week && this.resolution !== Resolution.Hour) {
+    if (this.resolution !== Resolution.Day && this.resolution !== Resolution.Week && this.resolution !== Resolution.Hour
+        && !this.isMonthOrYearResolution()) {
       console.log("TimelineElement resolution " + (this.resolution ? Resolution[this.resolution] : "null")
         + " is not supported");
       return;
@@ -451,7 +481,7 @@ export class TimelineElement extends LitElement {
       this.minResolutionWidth = this.calculateResolutionMinWidth();
     }
 
-    if (this.resolution === Resolution.Day || this.resolution === Resolution.Week) {
+    if (this.resolution === Resolution.Day || this.resolution === Resolution.Week || this.isMonthOrYearResolution()) {
       this.prepareTimelineForDayOrWeekResolution(this.internalInclusiveStartDateTime, this.internalInclusiveEndDateTime);
     } else if (this.resolution === Resolution.Hour) {
       this.prepareTimelineForHourResolution(this.internalInclusiveStartDateTime, this.internalInclusiveEndDateTime);
@@ -527,6 +557,12 @@ export class TimelineElement extends LitElement {
     if (this.resolution === Resolution.Week) {
       // configurable with '.col.w.measure' selector
       resBlockMeasure.classList.add(TimelineElement.STYLE_COL, TimelineElement.STYLE_WEEK, TimelineElement.STYLE_MEASURE);
+    } else if (this.resolution === Resolution.Month) {
+      // configurable with '.col.m.measure' selector
+      resBlockMeasure.classList.add(TimelineElement.STYLE_COL, TimelineElement.STYLE_MONTH_RES, TimelineElement.STYLE_MEASURE);
+    } else if (this.resolution === Resolution.Year) {
+      // configurable with '.col.y.measure' selector
+      resBlockMeasure.classList.add(TimelineElement.STYLE_COL, TimelineElement.STYLE_YEAR_RES, TimelineElement.STYLE_MEASURE);
     } else {
       // measure for text 'MM'
       resBlockMeasure.innerText = "MM";
@@ -540,7 +576,17 @@ export class TimelineElement extends LitElement {
       // divide given width by number of days in week
       width = width / DateTimeConstants.DAYS_IN_WEEK;
     }
-    width = (width < this.resolutionWeekDayblockWidth) ? this.resolutionWeekDayblockWidth : width;
+    let minDayWidth: number = this.resolutionWeekDayblockWidth;
+    if (this.resolution === Resolution.Month) {
+      // divide given width by average number of days in month
+      width = width / TimelineElement.AVERAGE_DAYS_IN_MONTH;
+      minDayWidth = this.resolutionMonthDayblockWidth;
+    } else if (this.resolution === Resolution.Year) {
+      // divide given width by number of days in year
+      width = width / TimelineElement.AVERAGE_DAYS_IN_YEAR;
+      minDayWidth = this.resolutionYearDayblockWidth;
+    }
+    width = (width < minDayWidth) ? minDayWidth : width;
     this.shadowRoot.removeChild(resDivMeasure);
     return width;
   }
@@ -567,6 +613,46 @@ export class TimelineElement extends LitElement {
     }
 
     this.blocksInRange++;
+  }
+
+  /*
+   * Registers one day for Month or Year resolution. A new resolution block is
+   * started whenever the month (or year) of the given date changes.
+   */
+  registerMonthOrYearResolutionBlock(index: number, date: Date) {
+    let key: string = this.getMonthOrYearResolutionBlockKey(date);
+    let lastIndex: number = this.resBlockKeys.length - 1;
+    if (index == 0 || lastIndex < 0 || this.resBlockKeys[lastIndex] !== key) {
+      this.resolutionBlockCount++;
+      this.resBlockKeys.push(key);
+      this.resBlockStartDates.push(date);
+      this.resBlockDayCounts.push(1);
+    } else {
+      this.resBlockDayCounts[lastIndex]++;
+    }
+    this.firstResBlockCount = this.resBlockDayCounts[0];
+    this.lastResBlockCount = this.resBlockDayCounts[this.resBlockDayCounts.length - 1];
+    this.blocksInRange++;
+  }
+
+  /* Returns 'yyyy-MM' key for Month resolution and 'yyyy' key for Year resolution. */
+  getMonthOrYearResolutionBlockKey(date: Date): string {
+    return this.localeDataProvider.formatDate(date, this.resolution === Resolution.Year ? "yyyy" : "yyyy-MM");
+  }
+
+  isMonthOrYearResolution(): boolean {
+    return this.resolution === Resolution.Month || this.resolution === Resolution.Year;
+  }
+
+  /* Year row is hidden with Year resolution as the resolution row shows years already. */
+  isYearRowVisible(): boolean {
+    return this.yearRowVisible && this.resolution !== Resolution.Year;
+  }
+
+  /* Month row is hidden with Month and Year resolutions: Month resolution row shows months already,
+   * and Year resolution shows a single year row. */
+  isMonthRowVisible(): boolean {
+    return this.monthRowVisible && !this.isMonthOrYearResolution();
   }
 
   timelineBlocks(rowData: BlockRowData, style: string) {
@@ -794,12 +880,17 @@ export class TimelineElement extends LitElement {
     let dayCounter: number = this.firstDayOfRange;
     let weekday: Weekday;
     let firstWeek: boolean = true;
+    this.resBlockDayCounts = [];
+    this.resBlockStartDates = [];
+    this.resBlockKeys = [];
     this.prepareTimelineForDayOrWeek(DateTimeConstants.DAY_INTERVAL, startDate, endDate, <IResolutionBlockRegisterer>{
       registerResolutionBlock: function (index: number, date: Date, currentYear: string, lastTimelineBlock: boolean) {
 
         weekday = timeline.getWeekday(dayCounter);
 
-        if (timeline.resolution === Resolution.Week) {
+        if (timeline.isMonthOrYearResolution()) {
+          timeline.registerMonthOrYearResolutionBlock(index, date);
+        } else if (timeline.resolution === Resolution.Week) {
           timeline.registerWeekResolutionBlock(index, weekday, lastTimelineBlock, firstWeek);
           if (firstWeek && (weekday === Weekday.Last || lastTimelineBlock)) {
             firstWeek = false;
@@ -839,10 +930,10 @@ export class TimelineElement extends LitElement {
 
           resBlockRegisterer.registerResolutionBlock(index, date, currentYear, lastTimelineBlock);
 
-          if (this.yearRowVisible) {
+          if (this.isYearRowVisible()) {
               currentYear = this.addYearBlock(currentYear, date);
           }
-          if (this.monthRowVisible) {
+          if (this.isMonthRowVisible()) {
               currentMonth = this.addMonthBlock(currentMonth, date);
           }
           if (this.isDayRowVisible()) {
@@ -1131,17 +1222,25 @@ export class TimelineElement extends LitElement {
         this.resBlockMinWidthPx = DateTimeConstants.DAYS_IN_WEEK * this.minResolutionWidth;
         this.resBlockWidthPercentage = this.dayWidthPercentage * DateTimeConstants.DAYS_IN_WEEK;
         pct = this.createCalcCssValue(this.blocksInRange, DateTimeConstants.DAYS_IN_WEEK);
+      } else if (this.isMonthOrYearResolution()) {
+        // Month and year blocks have variable widths; these values represent an average block.
+        this.resBlockMinWidthPx = this.calculateMinimumResolutionBlockWidth();
+        this.resBlockWidthPercentage = 100.0 / this.resolutionBlockCount;
       }
 
       // update resolution block widths
-      this.updateResolutionBlockWidths(pct);
+      if (this.isMonthOrYearResolution()) {
+        this.updateMonthOrYearResolutionBlockWidths();
+      } else {
+        this.updateResolutionBlockWidths(pct);
+      }
 
-      if (this.yearRowVisible) {
+      if (this.isYearRowVisible()) {
           // update year block widths
           this.updateBlockWidths(this.yearRowData);
       }
 
-      if (this.monthRowVisible) {
+      if (this.isMonthRowVisible()) {
           // update month block widths
           this.updateBlockWidths(this.monthRowData);
       }
@@ -1228,7 +1327,9 @@ export class TimelineElement extends LitElement {
 
     // first: detect how many blocks we can fit in the screen
     let blocks: number = this.resolutionBlockCount;
-    if (this.isTimelineOverflowingHorizontally()) {
+    // Month and Year resolutions have variable width blocks and only a few of
+    // them even for long ranges, so all of them are created.
+    if (this.isTimelineOverflowingHorizontally() && !this.isMonthOrYearResolution()) {
       blocks = Math.floor((ElementUtil.getWidth(this.getParentElement(this))
         / this.calculateMinimumResolutionBlockWidth()));
       if (this.resolutionBlockCount < blocks) {
@@ -1251,6 +1352,12 @@ export class TimelineElement extends LitElement {
         case Resolution.Week:
           element = this.createWeekResolutionBlock();
           break;
+        case Resolution.Month:
+          element = this.createMonthResolutionBlock();
+          break;
+        case Resolution.Year:
+          element = this.createYearResolutionBlock();
+          break;
       }
       this.resolutionDiv.appendChild(element);
     }
@@ -1261,6 +1368,10 @@ export class TimelineElement extends LitElement {
   calculateMinimumResolutionBlockWidth(): number {
     if (this.resolution === Resolution.Week) {
       return DateTimeConstants.DAYS_IN_WEEK * this.minResolutionWidth;
+    } else if (this.resolution === Resolution.Month) {
+      return TimelineElement.AVERAGE_DAYS_IN_MONTH * this.minResolutionWidth;
+    } else if (this.resolution === Resolution.Year) {
+      return TimelineElement.AVERAGE_DAYS_IN_YEAR * this.minResolutionWidth;
     }
     return this.minResolutionWidth;
   }
@@ -1289,8 +1400,25 @@ export class TimelineElement extends LitElement {
     return resBlock;
   }
 
+  createMonthResolutionBlock(): HTMLDivElement {
+    // width is set explicitly for each block, see updateMonthOrYearResolutionBlockWidths()
+    let resBlock: HTMLDivElement = this.createResolutionBlock();
+    resBlock.classList.add(TimelineElement.STYLE_MONTH_RES);
+    return resBlock;
+  }
+
+  createYearResolutionBlock(): HTMLDivElement {
+    // width is set explicitly for each block, see updateMonthOrYearResolutionBlockWidths()
+    let resBlock: HTMLDivElement = this.createResolutionBlock();
+    resBlock.classList.add(TimelineElement.STYLE_YEAR_RES);
+    return resBlock;
+  }
+
   fillVisibleTimeline() {
-    if (this.isTimelineOverflowingHorizontally()) {
+    if (this.isMonthOrYearResolution()) {
+      // all month/year blocks exist and are positioned statically; scrolling needs no re-positioning.
+      this.showAllResolutionBlocks();
+    } else if (this.isTimelineOverflowingHorizontally()) {
       this.showResolutionBlocksOnView();
     } else {
       this.showAllResolutionBlocks();
@@ -1388,7 +1516,9 @@ export class TimelineElement extends LitElement {
   fillTimelineForResolution(startDate: Date, endDate: Date, left: number) {
     this.updateCurrentDayString();
     this.updateDayRowCurrentStyles();
-    if (this.resolution === Resolution.Day || this.resolution === Resolution.Week) {
+    if (this.isMonthOrYearResolution()) {
+      this.fillTimelineForMonthOrYearResolution();
+    } else if (this.resolution === Resolution.Day || this.resolution === Resolution.Week) {
       this.fillTimelineForDayResolution(startDate, endDate, left);
     } else if (this.resolution == Resolution.Hour) {
       this.fillTimelineForHourResolution(startDate, endDate, left);
@@ -1447,6 +1577,13 @@ export class TimelineElement extends LitElement {
    * @return
    */
   getFirstResolutionElementWidth(): number {
+    if (this.isMonthOrYearResolution()) {
+      if (this.isTimelineOverflowingHorizontally()) {
+        return this.firstResBlockCount * this.minResolutionWidth;
+      } else {
+        return ElementUtil.getWidth(this.getFirstResolutionElement());
+      }
+    }
     if (this.isFirstResBlockShort()) {
       if (this.isTimelineOverflowingHorizontally()) {
         return this.firstResBlockCount * this.minResolutionWidth;
@@ -1522,6 +1659,12 @@ export class TimelineElement extends LitElement {
   calculateActualResolutionBlockWidthPx(dayOrHourBlockWidthPx: number): number {
     if (this.resolution === Resolution.Week) {
       return DateTimeConstants.DAYS_IN_WEEK * dayOrHourBlockWidthPx;
+    } else if (this.resolution === Resolution.Month) {
+      // average width; actual month block widths vary by number of days.
+      return TimelineElement.AVERAGE_DAYS_IN_MONTH * dayOrHourBlockWidthPx;
+    } else if (this.resolution === Resolution.Year) {
+      // average width; actual year block widths vary by number of days.
+      return TimelineElement.AVERAGE_DAYS_IN_YEAR * dayOrHourBlockWidthPx;
     }
     return dayOrHourBlockWidthPx;
   }
@@ -1601,6 +1744,23 @@ export class TimelineElement extends LitElement {
     }
   }
 
+  /*
+   * Sets the width explicitly for each Month/Year resolution block based on
+   * the number of days in the block. Blocks are kept vertically in-line with
+   * the day based year and month rows.
+   */
+  updateMonthOrYearResolutionBlockWidths() {
+    this.resolutionDiv.style.removeProperty("display");
+    let count: number = Math.min(this.resolutionDiv.childElementCount, this.resBlockDayCounts.length);
+    for (let i = 0; i < count; i++) {
+      let resBlock: HTMLElement = <HTMLElement>this.resolutionDiv.children.item(i);
+      if (resBlock === this.resSpacerDiv) {
+        continue;
+      }
+      this.setWidth(resBlock, this.resBlockDayCounts[i]);
+    }
+  }
+
   getWidth(multiplier: number): string {
     if (this.isTimelineOverflowingHorizontally()) {
       return (multiplier * this.minResolutionWidth) + "px";
@@ -1676,6 +1836,42 @@ export class TimelineElement extends LitElement {
         return this.getPercentageWidthString(this.resBlockWidthPercentage, pct);
       }
     }
+  }
+
+  /*
+   * Fills captions and styles for all Month/Year resolution blocks. Uses block
+   * data collected in prepareTimelineForDayOrWeekResolution().
+   */
+  fillTimelineForMonthOrYearResolution() {
+    let childCount: number = this.resolutionDiv.childElementCount;
+    // currentDayString is 'yyyy-MM-dd'; take 'yyyy-MM' or 'yyyy' part of it.
+    let currentKey: string = null;
+    if (this.currentDayString != null) {
+      currentKey = this.currentDayString.substring(0, this.resolution === Resolution.Year ? 4 : 7);
+    }
+    for (let i = 0; i < this.resBlockStartDates.length; i++) {
+      if (!this.isValidChildIndex(i, childCount)) {
+        this.logIndexOutOfBounds(this.resolution === Resolution.Year ? "year" : "month", i, childCount);
+        return;
+      }
+      let resBlock: HTMLElement = <HTMLElement>this.resolutionDiv.children.item(i);
+      let date: Date = this.resBlockStartDates[i];
+      this.fillMonthOrYearResolutionBlock(resBlock, date, i % 2 === 1, currentKey != null && this.resBlockKeys[i] === currentKey);
+    }
+  }
+
+  fillMonthOrYearResolutionBlock(resBlock: HTMLElement, date: Date, even: boolean, current: boolean) {
+    if (this.resolution === Resolution.Year) {
+      resBlock.innerText = this.formatYearCaption(this.getYear(date), date);
+    } else {
+      resBlock.innerText = this.formatMonthCaption(this.getMonth(date), date);
+    }
+    if (even) {
+      resBlock.classList.add(TimelineElement.STYLE_EVEN);
+    } else {
+      resBlock.classList.remove(TimelineElement.STYLE_EVEN);
+    }
+    this.setCurrentStyle(resBlock, current);
   }
 
   fillTimelineForHourResolution(startDate: Date, endDate: Date, left: number) {
