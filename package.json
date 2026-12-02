@@ -5,8 +5,6 @@
   "main": "timeline-element.js",
   "module": "timeline-element.js",
   "dependencies": {
-    "date-fns": "^3.6.0",
-    "date-fns-tz": "^3.0.0",
     "lit": "^2.8.0"
   },
   "devDependencies": {

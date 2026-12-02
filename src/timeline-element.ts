@@ -1,6 +1,5 @@
 import { LitElement, html, css, nothing } from 'lit';
 import { property, customElement } from 'lit/decorators.js';
-import { toDate } from 'date-fns-tz'
 import { Resolution } from './model/Resolution';
 import { Weekday } from './model/Weekday';
 import { BlockRowData } from './model/blockRowData';
@@ -10,8 +9,8 @@ import { IResolutionBlockRegisterer } from './model/IResolutionBlockRegisterer';
 import * as DateUtil from './util/dateTimeUtil';
 import { DateTimeConstants } from './util/dateTimeUtil';
 import * as ElementUtil from './util/elementUtil';
+import { addDaysInZone, getZonedFields, isoWeekOfYear, parseWallTime, zonedWallTimeToInstant } from './util/zonedTime';
 import { DefaultLocaleDataProvider } from './model/DefaultLocaleDataProvider';
-import { getISOWeek } from 'date-fns';
 import { query } from 'lit-element/decorators.js';
 
 /**
@@ -398,20 +397,20 @@ export class TimelineElement extends LitElement {
     }
     if(changedProps.has('resolution') || changedProps.has('startDateTime') || changedProps.has('timeZone')) {
       this.firstDayOfRange = null;
-      if(this.resolution === Resolution.Hour)  {
-        this.internalInclusiveStartDateTime = toDate(this.startDateTime, { timeZone: this.timeZone});
-      } else {
-        this.internalInclusiveStartDateTime = toDate(this.startDateTime.substring(0, 10) + 'T00:00:00.000', { timeZone: this.timeZone});
-      }
+      this.firstHourOfRange = null;
+      // Start is the first instant of the given hour/day (like Temporal's
+      // startOfDay): a repeated hour starts at its first occurrence, and a
+      // skipped midnight/hour starts at the first wall time that exists.
+      const start = parseWallTime(this.startDateTime.substring(0, this.resolution === Resolution.Hour ? 13 : 10));
+      this.internalInclusiveStartDateTime = zonedWallTimeToInstant(start, this.timeZone);
     }
     if (changedProps.has('resolution') || changedProps.has('endDateTime') || changedProps.has('timeZone')) {
-      // given time must be always exact hour in millisecod accuracy 1AM means exactly "01:00:00.000".
-      if(this.resolution === Resolution.Hour)  {
-        // convert given time to last millisecond in the given hour. 1AM becomes "01:59:59.999" set to internalEndDateTime.
-        this.internalInclusiveEndDateTime = toDate(this.endDateTime.substring(0, 13) + ':59:59.999', { timeZone: this.timeZone});
-      } else {
-        this.internalInclusiveEndDateTime = toDate(this.endDateTime.substring(0, 10) + 'T23:59:59.999', { timeZone: this.timeZone});
-      }
+      // End is the last millisecond of the given hour/day, i.e. 1 ms before the next
+      // hour/day starts: 1AM becomes "01:59:59.999". A repeated end hour includes
+      // both occurrences; a skipped end hour adds nothing after the previous hour.
+      const end = parseWallTime(this.endDateTime.substring(0, this.resolution === Resolution.Hour ? 13 : 10));
+      const next = this.resolution === Resolution.Hour ? { ...end, hour: end.hour + 1 } : { ...end, day: end.day + 1 };
+      this.internalInclusiveEndDateTime = new Date(zonedWallTimeToInstant(next, this.timeZone).getTime() - 1);
     }
 
     this.updateTimeLine(this.resolution, this.internalInclusiveStartDateTime, this.internalInclusiveEndDateTime, new DefaultLocaleDataProvider(this.locale, this.timeZone, this.firstDayOfWeek, this.twelveHourClock));
@@ -493,10 +492,11 @@ export class TimelineElement extends LitElement {
     this.internalInclusiveEndDateTime = endDate;
     this.normalStartDate = this.toNormalDate(this.internalInclusiveStartDateTime);
     this.normalEndDate = this.toNormalDate(this.internalInclusiveEndDateTime);
-    // Date#getDay() is zero-based: Sunday = 0, Monday = 1, ...
-    // this.firstDayOfRange is 1-based (Sunday = 1).
-    this.firstDayOfRange = this.firstDayOfRange || this.internalInclusiveStartDateTime.getDay() + 1; // TODO is weekday still correct here?
-    this.firstHourOfRange = this.firstHourOfRange || parseInt(this.localeDataProvider.formatTime(this.internalInclusiveStartDateTime, "HH"));
+    // Weekday and hour in the timeline's time zone (not the browser's).
+    const zonedStart = getZonedFields(this.internalInclusiveStartDateTime, this.localeDataProvider.getTimeZone());
+    // zonedStart.dayOfWeek is ISO (Monday = 1 ... Sunday = 7); firstDayOfRange is 1-based from Sunday (Sunday = 1).
+    this.firstDayOfRange = this.firstDayOfRange || (zonedStart.dayOfWeek % 7) + 1;
+    this.firstHourOfRange = this.firstHourOfRange || zonedStart.hour;
   }
 
   registerScrollHandler() {
@@ -690,10 +690,6 @@ export class TimelineElement extends LitElement {
     return DateUtil.toNormalDate(zonedDate, this.localeDataProvider.getDaylightAdjustment(zonedDate));
   }
 
-  getDSTAdjustedDate(previousIsDST: boolean, zonedDate: Date): Date {
-    return DateUtil.getDSTAdjustedDate(previousIsDST, zonedDate, this.localeDataProvider.getDaylightAdjustment(zonedDate));
-  }
-
   getParentElement(node: any): any {
     var parent = node.parentNode;
     if (!parent || parent.nodeType != 1) {
@@ -805,7 +801,9 @@ export class TimelineElement extends LitElement {
 
   formatWeekCaption(date: Date): string {
       if (!this.weekFormat || this.weekFormat === "") {
-          return "" + getISOWeek(date);
+          // ISO week of the calendar date in the timeline's zone.
+          const { year, month, day } = getZonedFields(date, this.localeDataProvider.getTimeZone());
+          return "" + isoWeekOfYear(year, month, day);
       }
       return this.localeDataProvider.formatDate(date, this.weekFormat);
   }
@@ -913,20 +911,17 @@ export class TimelineElement extends LitElement {
       let currentYear: string = null;
       let currentMonth: string = null;
       let currentDay: string = null;
-      let pos: Date = DateUtil.adjustToMiddleOfDay(startDate, this.localeDataProvider.getTimeZone());
+      const timeZone: string = this.localeDataProvider.getTimeZone();
+      // One block per calendar day, positioned at 12:00 wall-clock time. Stepping by
+      // calendar days in the zone handles 23h/25h DST switch days.
+      let date: Date = DateUtil.adjustToMiddleOfDay(startDate, timeZone);
       let end: Date = endDate;
       let index: number = 0;
       let lastTimelineBlock: boolean = false;
-      let date: Date;
-      let isDST: boolean = false;
-      let isPreviousDst: boolean = this.localeDataProvider.isDaylightTime(startDate);
 
       while (!lastTimelineBlock) {
-          let date: Date = DateUtil.getDSTAdjustedDate(isPreviousDst, pos, this.localeDataProvider.getDaylightAdjustment(pos));
-          pos = date;
-          isDST = this.localeDataProvider.isDaylightTime(date);
-          let d: Date = new Date(date.getTime() + interval);
-          lastTimelineBlock = DateUtil.getDSTAdjustedDate(isDST, d, this.localeDataProvider.getDaylightAdjustment(d)).getTime() > end.getTime();
+          const next: Date = addDaysInZone(date, 1, timeZone);
+          lastTimelineBlock = next.getTime() > end.getTime();
 
           resBlockRegisterer.registerResolutionBlock(index, date, currentYear, lastTimelineBlock);
 
@@ -939,8 +934,7 @@ export class TimelineElement extends LitElement {
           if (this.isDayRowVisible()) {
               currentDay = this.addDayBlock(currentDay, date);
           }
-          isPreviousDst = isDST;
-          pos = new Date(pos.getTime() + interval);
+          date = next;
           index++;
       }
   }
@@ -1149,14 +1143,11 @@ export class TimelineElement extends LitElement {
      * Notice extra block(s) or missing block(s) in range when start time is
      * in DST and end time is not, or vice versa.
      */
+    // 'range' is a wall-clock range (see toNormalDate()); remove the DST
+    // difference between start and end to get the real elapsed range.
     let dstStart = this.localeDataProvider.getDaylightAdjustment(this.internalInclusiveStartDateTime);
     let dstEnd = this.localeDataProvider.getDaylightAdjustment(this.internalInclusiveEndDateTime);
-    if (dstStart > dstEnd) {
-      range -= Math.abs(dstStart - dstEnd);
-    } else if (dstEnd > dstStart) {
-      range += Math.abs(dstEnd - dstStart);
-    }
-    return range;
+    return range - (dstEnd - dstStart);
   }
 
   /**
@@ -2052,28 +2043,22 @@ export class TimelineElement extends LitElement {
 
   fillTimelineForDayOrWeek(interval: number, startDate: Date, endDate: Date, resBlockFiller: IResolutionBlockFiller) {
     let currentYear: string = null;
-    let pos: Date = startDate;
-    pos = DateUtil.adjustToMiddleOfDay(pos, this.localeDataProvider.getTimeZone());
+    const timeZone: string = this.localeDataProvider.getTimeZone();
+    // Same calendar-day stepping as prepareTimelineForDayOrWeek().
+    let date: Date = DateUtil.adjustToMiddleOfDay(startDate, timeZone);
     let end: Date = endDate;
     let index: number = 0;
     let lastTimelineBlock: boolean = false;
-    let date: Date;
-    let isDST: boolean = false;
-    let previousIsDST: boolean = this.localeDataProvider.isDaylightTime(startDate);
-    
+
     resBlockFiller.setup();
 
     while (!lastTimelineBlock) {
-      let dstAdjusted: Date = this.getDSTAdjustedDate(previousIsDST, pos);
-      date = dstAdjusted;
-      pos = dstAdjusted;
-      isDST = this.localeDataProvider.isDaylightTime(date);
-      lastTimelineBlock = this.getDSTAdjustedDate(isDST, new Date(date.getTime() + interval)).getTime() > end.getTime();
+      const next: Date = addDaysInZone(date, 1, timeZone);
+      lastTimelineBlock = next.getTime() > end.getTime();
 
       resBlockFiller.fillResolutionBlock(index, date, currentYear, lastTimelineBlock);
 
-      previousIsDST = isDST;
-      pos = new Date(pos.getTime() + interval);
+      date = next;
       index++;
     }
   }
