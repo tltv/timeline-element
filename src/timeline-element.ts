@@ -1002,6 +1002,9 @@ export class TimelineElement extends LitElement {
     let relativeLeft: number = this.convertRelativeLeftPosition(timelineLeft, contentWidth);
 
     let width: number = this.getResolutionWidth();
+    if (width <= 0) {
+      return 0; // not rendered (yet)
+    }
     return (100.0 / width) * relativeLeft;
   }
 
@@ -1022,6 +1025,9 @@ export class TimelineElement extends LitElement {
     let relativeLeft: number = this.convertRelativeLeftPosition(timelineLeft, contentWidth);
 
     let width: number = this.getResolutionWidth();
+    if (width <= 0) {
+      return "0%"; // not rendered (yet)
+    }
     let calc: string = this.createCalcCssValue(width, relativeLeft);
 
     if (calc != null) {
@@ -1032,6 +1038,9 @@ export class TimelineElement extends LitElement {
 
   public getLeftPositionPercentageStringForDateRange(date: Date, rangeWidth: number, rangeStartDate: Date,
     rangeEndDate: Date): string {
+    if (!(rangeWidth > 0)) {
+      return "0%"; // e.g. parent element not rendered (yet)
+    }
     let rangeLeft: number = this.getLeftPositionForDateRange(date, rangeWidth, rangeStartDate, rangeEndDate);
     let width: number = rangeWidth;
     let calc: string = this.createCalcCssValue(width, rangeLeft);
@@ -1059,6 +1068,9 @@ export class TimelineElement extends LitElement {
 
   /** @see #getWidthPercentageStringForDateInterval(long) */
   public getWidthPercentageStringForDateIntervalForRange(interval: number, range: number): string {
+    if (!(range > 0)) {
+      return "0%"; // e.g. zero-length parent range
+    }
     let calc: string = this.createCalcCssValue(range, interval);
     if (calc != null) {
       return calc;
