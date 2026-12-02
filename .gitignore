@@ -1,3 +1,6 @@
 node_modules
 .vscode
 dist/index.html
+# Vitest browser mode failure screenshots and attachments
+.vitest/
+__screenshots__/

@@ -7,7 +7,8 @@ export declare class DefaultLocaleDataProvider implements ILocaleDataProvider {
     monthNames: string[];
     weekDayNames: string[];
     browserTimeZone: string;
-    _offsetCache: Map<string, number>;
+    /** Standard (non-DST) UTC offset per year, keyed by "year|timeZone". */
+    _standardOffsetCache: Map<string, number>;
     constructor(locale: string, timeZone: string, firstDayOfWeek: number, twelveHourClock: boolean);
     getMonthNames(): string[];
     getWeekdayNames(): string[];
@@ -17,11 +18,17 @@ export declare class DefaultLocaleDataProvider implements ILocaleDataProvider {
     isTwelveHourClock(): boolean;
     getLocale(): string;
     getTimeZone(): string;
+    /**
+     * DST adjustment in milliseconds at the given instant: how far the zone's
+     * clocks are ahead of its standard time (e.g. 3 600 000 in London summer,
+     * 0 in winter). Southern hemisphere zones are in DST around January.
+     */
     getDaylightAdjustment(zonedDate: Date): number;
-    _getDaylightAdjustment(zonedDate: Date, timezone: string): number;
-    _getDaylightSavingTime(fullYear: number, timezone: string): number;
     isDaylightTime(zonedDate: Date): boolean;
     getTimezoneOffset(zonedDate: Date): number;
-    _getTimezoneOffset(zonedDate: Date, timezone: string): number;
-    _getOffset(fullYear: number, month: string, cache: Map<string, number>, timezone: string): number;
+    /**
+     * Standard time offset of the zone for the given year: the smaller of the
+     * January and July offsets (DST always moves clocks forward).
+     */
+    getStandardOffset(year: number): number;
 }

@@ -28,7 +28,9 @@ export interface ILocaleDataProvider {
    *            Date to format (Expected to be in same TimeZone as
    *            {@link #getTimeZone()}).
    * @param format
-   *            Pattern of the date format. Like MMM or MMMM.
+   *            Pattern of the date format. Like MMM or MMMM. The default
+   *            provider supports the tokens listed in
+   *            zonedTime.formatInZone().
    * @return Formatted date
    */
   formatDate(date: Date, format: string): string;
@@ -64,10 +66,16 @@ export interface ILocaleDataProvider {
    */
   getTimeZone(): string;
 
-  /** Get daylight saving time adjustment in milliseconds for the target date. */
+  /**
+   * Get daylight saving time adjustment in milliseconds for the target date:
+   * how far clocks are ahead of standard time in {@link #getTimeZone()}.
+   * 0 outside DST, e.g. 3 600 000 during DST.
+   */
   getDaylightAdjustment(zonedDate: Date): number;
 
+  /** True when the target date is in daylight saving time in {@link #getTimeZone()}. */
   isDaylightTime(zonedDate: Date): boolean;
 
+  /** UTC offset in milliseconds (positive east of UTC, e.g. 7 200 000 for "+02:00"). */
   getTimezoneOffset(zonedDate: Date): number;
 }

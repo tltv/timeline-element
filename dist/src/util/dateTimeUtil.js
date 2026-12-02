@@ -1,4 +1,4 @@
-import { formatInTimeZone } from 'date-fns-tz';
+import { getZonedFields, zonedWallTimeToInstant } from './zonedTime';
 export class DateTimeConstants {
 }
 DateTimeConstants.DAYS_IN_WEEK = 7;
@@ -25,32 +25,19 @@ export function atStartOfHour(date) {
     startOfHour.setMinutes(0, 0, 0);
     return startOfHour;
 }
-/** Clears Daylight saving time adjustment from the given time. */
+/**
+ * Clears the daylight saving time adjustment from the given time: adds the DST
+ * amount so that differences between "normal" dates are wall-clock
+ * differences (a DST switch day counts as 24 hours).
+ *
+ * @param adjustment DST adjustment at zonedDate, see ILocaleDataProvider#getDaylightAdjustment.
+ */
 export function toNormalDate(zonedDate, adjustment) {
-    return new Date(zonedDate.getTime() - adjustment);
+    return new Date(zonedDate.getTime() + adjustment);
 }
+/** Returns 12:00 (wall-clock) on the same calendar day in the given time zone. */
 export function adjustToMiddleOfDay(zonedDate, timeZone) {
-    let hourStr = formatInTimeZone(zonedDate, timeZone, "HH");
-    let h = parseInt(hourStr);
-    let addHours = 12 - h;
-    return new Date(zonedDate.getTime() + (addHours * DateTimeConstants.HOUR_INTERVAL));
-}
-export function getDSTAdjustedDate(previousIsDST, zonedDate, dstAdjustment) {
-    // adjusts previously without dst adjusted date by dst
-    // ((date + interval) - dst )
-    // Note! intervals that are less or equal to dst are not supported
-    // currently.
-    let isDST = dstAdjustment > 0;
-    if (previousIsDST && !isDST) {
-        // previously added interval is shorter than the real interval.
-        // with 24h interval and 1h dst: real interval is 25h.
-        return new Date(zonedDate.getTime() + dstAdjustment);
-    }
-    else if (!previousIsDST && isDST) {
-        // previously added interval is longer than the real interval.
-        // with 24h interval and 1h dst: real interval is 23h.
-        return new Date(zonedDate.getTime() - dstAdjustment);
-    }
-    return zonedDate;
+    const { year, month, day } = getZonedFields(zonedDate, timeZone);
+    return zonedWallTimeToInstant({ year, month, day, hour: 12 }, timeZone);
 }
 //# sourceMappingURL=dateTimeUtil.js.map
