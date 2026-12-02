@@ -1,17 +1,16 @@
 import { LitElement, html, css, nothing } from 'lit';
-import { property, customElement } from 'lit/decorators.js';
-import { Resolution } from './model/Resolution';
-import { Weekday } from './model/Weekday';
-import { BlockRowData } from './model/blockRowData';
-import { ILocaleDataProvider } from './model/ILocaleDataProvider';
-import { IResolutionBlockFiller } from './model/IResolutionBlockFiller';
-import { IResolutionBlockRegisterer } from './model/IResolutionBlockRegisterer';
-import * as DateUtil from './util/dateTimeUtil';
-import { DateTimeConstants } from './util/dateTimeUtil';
-import * as ElementUtil from './util/elementUtil';
-import { addDaysInZone, getZonedFields, isoWeekOfYear, parseWallTime, zonedWallTimeToInstant } from './util/zonedTime';
-import { DefaultLocaleDataProvider } from './model/DefaultLocaleDataProvider';
-import { query } from 'lit-element/decorators.js';
+import { customElement, property, query } from 'lit/decorators.js';
+import { Resolution } from './model/Resolution.js';
+import { Weekday } from './model/Weekday.js';
+import { BlockRowData } from './model/blockRowData.js';
+import { ILocaleDataProvider } from './model/ILocaleDataProvider.js';
+import { IResolutionBlockFiller } from './model/IResolutionBlockFiller.js';
+import { IResolutionBlockRegisterer } from './model/IResolutionBlockRegisterer.js';
+import * as DateUtil from './util/dateTimeUtil.js';
+import { DateTimeConstants } from './util/dateTimeUtil.js';
+import * as ElementUtil from './util/elementUtil.js';
+import { addDaysInZone, getZonedFields, isoWeekOfYear, parseWallTime, zonedWallTimeToInstant } from './util/zonedTime.js';
+import { DefaultLocaleDataProvider } from './model/DefaultLocaleDataProvider.js';
 
 /**
  * Scalable timeline web component that supports more than one

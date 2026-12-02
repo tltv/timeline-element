@@ -2,38 +2,48 @@
   "name": "tltv-timeline-element",
   "version": "1.0.24",
   "description": "Timeline web component",
-  "main": "timeline-element.js",
-  "module": "timeline-element.js",
+  "type": "module",
+  "main": "./dist/src/timeline-element.js",
+  "module": "./dist/src/timeline-element.js",
+  "types": "./dist/src/timeline-element.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/src/timeline-element.d.ts",
+      "default": "./dist/src/timeline-element.js"
+    },
+    "./dist/src/*": "./dist/src/*",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist/src",
+    "src"
+  ],
+  "sideEffects": [
+    "./dist/src/timeline-element.js"
+  ],
   "dependencies": {
     "lit": "^2.8.0"
   },
   "devDependencies": {
     "@types/node": "^24.19.4",
     "@vitest/browser-playwright": "^5.1.2",
-    "clean-webpack-plugin": "^4.0.0",
-    "express": "^4.18.2",
-    "html-webpack-plugin": "^5.5.3",
     "playwright": "^1.65.2",
-    "ts-loader": "^9.4.4",
     "typescript": "^5.9.3",
-    "vitest": "^5.1.2",
-    "webpack": "^5.88.2",
-    "webpack-cli": "^5.1.4",
-    "webpack-dev-middleware": "^6.1.1",
-    "webpack-dev-server": "^4.15.1"
+    "vite": "^8.4.1",
+    "vitest": "^5.1.2"
   },
   "scripts": {
+    "start": "vite --open",
+    "build": "tsc -p tsconfig.json",
+    "prebuild": "node -e \"require('fs').rmSync('dist', { recursive: true, force: true })\"",
+    "watch": "tsc -p tsconfig.json --watch",
+    "prepack": "npm run build",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:quick": "vitest run --project chromium-helsinki",
     "test:visual": "vitest --mode visual --project chromium-helsinki",
     "test:typecheck": "tsc -p test/tsconfig.json",
-    "test:install-browsers": "playwright install chromium firefox webkit",
-    "watch": "webpack --watch",
-    "start": "webpack-dev-server --open",
-    "server": "node server.js",
-    "build": "webpack",
-    "tsc": "tsc"
+    "test:install-browsers": "playwright install chromium firefox webkit"
   },
   "repository": {
     "type": "git",

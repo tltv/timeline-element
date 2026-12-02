@@ -1,4 +1,4 @@
-import { getZonedFields, zonedWallTimeToInstant } from './zonedTime';
+import { getZonedFields, zonedWallTimeToInstant } from './zonedTime.js';
 
 export class DateTimeConstants {
   static readonly DAYS_IN_WEEK: number = 7;
