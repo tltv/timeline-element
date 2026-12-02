@@ -173,7 +173,6 @@ export declare class TimelineElement extends LitElement {
     createSpacerBlock(className: string): HTMLDivElement;
     /** Clears Daylight saving time adjustment from the given time. */
     toNormalDate(zonedDate: Date): Date;
-    getDSTAdjustedDate(previousIsDST: boolean, zonedDate: Date): Date;
     getParentElement(node: any): any;
     getDay(date: Date): string;
     getYear(date: Date): string;
