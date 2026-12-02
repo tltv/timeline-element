@@ -5,6 +5,26 @@ Migrated from GWT Timeline widget for Gantt component (Java/Vaadin Framework 8).
 Guide to how to use LitElements:
 https://lit-element.polymer-project.org/guide/use
 
+## Testing
+
+Tests run with [Vitest](https://vitest.dev) browser mode in real browsers (the
+timeline measures layout, which jsdom can't do).
+
+```sh
+npm run test:install-browsers   # once: downloads Chromium, Firefox and WebKit
+npm test                        # full matrix
+npm run test:quick              # Chromium in one time zone
+npm run test:watch              # watch mode
+npm run test:visual             # visible browser, pauses 1s after each render
+npm run test:typecheck          # type-check tests
+```
+
+Every test runs in Chromium under several *browser* time zones (UTC,
+Europe/Helsinki, America/New_York, Australia/Sydney, Asia/Kolkata), and once in
+Firefox and WebKit, because parts of the date logic depend on the browser's
+time zone. See `vitest.config.mts`. Tests marked `test.fails` document known
+bugs; they start failing (and must be flipped) once the bug is fixed.
+
 ## Resolutions
 
 The `resolution` attribute accepts `Hour`, `Day`, `Week`, `Month` and `Year`.
