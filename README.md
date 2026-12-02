@@ -85,12 +85,22 @@ imported directly.
 ```sh
 npm install
 npm start        # Vite dev server with the demo page (index.html)
-npm run build    # compile the library to dist/src (ES modules + type declarations)
+npm run build    # compile to dist/src (ES modules + type declarations) and generate custom-elements.json
 npm run watch    # recompile on change
+npm run lint     # ESLint (TypeScript, Lit and web component rules)
 ```
 
-`dist/` is build output and is not committed; `npm pack` and `npm publish`
-build it automatically (`prepack`).
+`dist/` and `custom-elements.json` are build output and are not committed;
+`npm pack` and `npm publish` build them automatically (`prepack`).
+
+The [Custom Elements Manifest](https://custom-elements-manifest.open-wc.org/)
+(`custom-elements.json`) describes the element's attributes, properties,
+methods and CSS custom properties for IDEs and documentation tools.
+
+## Continuous integration
+
+The CI workflow (`.github/workflows/ci.yml`) runs lint, build and the tests on
+every pull request.
 
 ## Testing
 

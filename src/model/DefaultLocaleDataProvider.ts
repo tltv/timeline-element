@@ -35,7 +35,7 @@ export class DefaultLocaleDataProvider implements ILocaleDataProvider {
         return formatInZone(date, this.getTimeZone(), pattern);
     }
     formatTime(date: Date, pattern: string): string {
-        let options: Intl.DateTimeFormatOptions = {
+        const options: Intl.DateTimeFormatOptions = {
             hour: "numeric",
             timeZone: this.getTimeZone(),
             // hourCycle (not hour12) so midnight is "00", never "24".
@@ -59,7 +59,7 @@ export class DefaultLocaleDataProvider implements ILocaleDataProvider {
      * 0 in winter). Southern hemisphere zones are in DST around January.
      */
     getDaylightAdjustment(zonedDate: Date): number {
-        let zoned = getZonedFields(zonedDate, this.getTimeZone());
+        const zoned = getZonedFields(zonedDate, this.getTimeZone());
         return Math.max(0, zoned.offsetMs - this.getStandardOffset(zoned.year));
     }
 
