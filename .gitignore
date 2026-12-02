@@ -1,6 +1,8 @@
 node_modules
 .vscode
-dist/index.html
+# Build output (built by `npm run build`, and by `npm pack`/`npm publish` via prepack)
+dist/
+*.tgz
 # Vitest browser mode failure screenshots and attachments
 .vitest/
 __screenshots__/

@@ -1,5 +1,5 @@
-import { ILocaleDataProvider } from './ILocaleDataProvider';
-import { formatInZone, getOffsetMs, getZonedFields, zonedWallTimeToInstant } from '../util/zonedTime';
+import { ILocaleDataProvider } from './ILocaleDataProvider.js';
+import { formatInZone, getOffsetMs, getZonedFields, zonedWallTimeToInstant } from '../util/zonedTime.js';
 
 export class DefaultLocaleDataProvider implements ILocaleDataProvider {
 

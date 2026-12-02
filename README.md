@@ -1,9 +1,96 @@
-Timeline LitElement web component
+# timeline-element
 
-Migrated from GWT Timeline widget for Gantt component (Java/Vaadin Framework 8).
+`<timeline-element>` is a scalable, time zone aware timeline header web
+component built with [Lit](https://lit.dev). It renders a date range as rows of
+year, month and day blocks above a resolution row of hours, days, weeks, months
+or years, and provides an API for converting between dates and horizontal
+positions. That makes it a foundation for scheduling views such as Gantt charts
+([tltv-gantt-element](https://github.com/tltv/gantt-element) is built on it).
 
-Guide to how to use LitElements:
-https://lit-element.polymer-project.org/guide/use
+## Features
+
+- **Five resolutions:** `Hour`, `Day`, `Week`, `Month` and `Year`.
+- **Time zone aware:** dates, weekdays, week numbers and the current-date highlight
+  are calculated in the configured IANA time zone, independent of the browser's
+  own zone. Daylight saving time switches (23 and 25 hour days, repeated or
+  skipped hours) are handled correctly.
+- **Scales to fit:** the timeline stretches to fill its container, and switches
+  to minimum-width blocks with horizontal scrolling when the range doesn't fit.
+  Only the visible blocks are rendered while scrolling.
+- **Positioning API:** convert dates to pixel or percentage positions and widths,
+  and pixel positions back to dates, for placing content on the timeline.
+- **Current date highlight**, weekend highlighting, 12/24 hour clock and a
+  configurable first day of the week.
+- **Themeable** with CSS custom properties.
+- **No runtime dependencies besides Lit**; date and time zone handling uses the
+  native `Intl` API.
+
+## Installation
+
+```sh
+npm install tltv-timeline-element
+```
+
+## Usage
+
+```js
+import 'tltv-timeline-element'; // registers <timeline-element>
+```
+
+```html
+<timeline-element
+    resolution="Day"
+    startdatetime="2020-04-01"
+    enddatetime="2020-06-30"
+    timezone="Europe/Helsinki"
+    currentdatevisible>
+</timeline-element>
+```
+
+The package is published as ES modules with TypeScript declarations. Individual
+modules such as `tltv-timeline-element/dist/src/model/Resolution.js` can also be
+imported directly.
+
+### Attributes
+
+| Attribute | Property | Description |
+| --- | --- | --- |
+| `resolution` | `resolution` | `Hour`, `Day` (default), `Week`, `Month` or `Year`. |
+| `startdatetime` | `startDateTime` | Inclusive start, e.g. `2020-04-01`, or `2020-04-01T08` for `Hour`. |
+| `enddatetime` | `endDateTime` | Inclusive end, same format as the start. |
+| `timezone` | `timeZone` | IANA time zone. Default `Europe/London`. |
+| `locale` | `locale` | Locale for time formatting. Default `en-US`. |
+| `firstdayofweek` | `firstDayOfWeek` | First day of the week, `1` (Sunday, default) to `7` (Saturday). |
+| `twelvehourclock` | `twelveHourClock` | Show hours in 12 hour format. |
+| `currentdatevisible` | `currentDateVisible` | Highlight the current hour, day, week, month or year. |
+| `scrollcontainerid` | `scrollContainerId` | Id of the element whose horizontal scrolling the timeline follows. Defaults to the parent element. |
+| | `yearRowVisible`, `monthRowVisible` | Show or hide the year and month header rows. |
+| | `monthNames` | Custom month names, January first. |
+
+### Positioning API
+
+| Method | Returns |
+| --- | --- |
+| `getLeftPositionForDate(date)` | Left offset of a date in pixels. |
+| `getLeftPositionPercentageStringForDate(date, contentWidth)` | Left offset as a CSS percentage, relative to a content area of the given width. |
+| `getLeftPositionPercentageStringForDateRange(date, rangeWidth, rangeStart, rangeEnd)` | Left offset as a CSS percentage within a nested date range. |
+| `getWidthPercentageStringForDateInterval(interval)` | Width of a time interval (ms) as a CSS percentage of the timeline. |
+| `getWidthPercentageStringForDateIntervalForRange(interval, range)` | Width of an interval as a CSS percentage of another range (ms). |
+| `getDateForLeftPosition(left)` | Date at a pixel offset, e.g. for click and drag handling. |
+| `getResolutionWidth()`, `isTimelineOverflowingHorizontally()` | Current timeline width and overflow state. |
+| `refreshCurrentDate()` | Moves the current-date highlight without rebuilding the timeline. |
+
+## Development
+
+```sh
+npm install
+npm start        # Vite dev server with the demo page (index.html)
+npm run build    # compile the library to dist/src (ES modules + type declarations)
+npm run watch    # recompile on change
+```
+
+`dist/` is build output and is not committed; `npm pack` and `npm publish`
+build it automatically (`prepack`).
 
 ## Testing
 
@@ -58,3 +145,13 @@ customized with the following CSS custom properties (defaults in parentheses):
 | `--timeline-col-even-background-color` (`#ccc`) | Background of even resolution blocks. |
 | `--timeline-col-weekend` (`#ccc`) | Background of weekend resolution blocks. |
 | `--timeline-col-font-size` (`10px`) | Font size of resolution blocks. |
+| `--timeline-col-current` (`#ffe082`) | Background of the current-date highlight. |
+
+## Background
+
+The component originates from the timeline widget of the Gantt add-on for
+Vaadin Framework 8 (GWT), rewritten as a standalone web component.
+
+## License
+
+[MIT](LICENSE)
