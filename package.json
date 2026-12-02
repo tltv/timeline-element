@@ -6,17 +6,20 @@
   "main": "./dist/src/timeline-element.js",
   "module": "./dist/src/timeline-element.js",
   "types": "./dist/src/timeline-element.d.ts",
+  "customElements": "custom-elements.json",
   "exports": {
     ".": {
       "types": "./dist/src/timeline-element.d.ts",
       "default": "./dist/src/timeline-element.js"
     },
     "./dist/src/*": "./dist/src/*",
+    "./custom-elements.json": "./custom-elements.json",
     "./package.json": "./package.json"
   },
   "files": [
     "dist/src",
-    "src"
+    "src",
+    "custom-elements.json"
   ],
   "sideEffects": [
     "./dist/src/timeline-element.js"
@@ -25,18 +28,27 @@
     "lit": "^2.8.0"
   },
   "devDependencies": {
+    "@custom-elements-manifest/analyzer": "^0.11.0",
+    "@eslint/js": "^10.0.1",
     "@types/node": "^24.19.4",
     "@vitest/browser-playwright": "^5.1.2",
+    "eslint": "^10.16.0",
+    "eslint-plugin-lit": "^2.3.1",
+    "eslint-plugin-wc": "^3.1.0",
+    "globals": "^17.15.0",
     "playwright": "^1.65.2",
     "typescript": "^5.9.3",
+    "typescript-eslint": "^8.74.0",
     "vite": "^8.4.1",
     "vitest": "^5.1.2"
   },
   "scripts": {
     "start": "vite --open",
-    "build": "tsc -p tsconfig.json",
+    "build": "tsc -p tsconfig.json && npm run analyze",
     "prebuild": "node -e \"require('fs').rmSync('dist', { recursive: true, force: true })\"",
     "watch": "tsc -p tsconfig.json --watch",
+    "analyze": "cem analyze",
+    "lint": "eslint .",
     "prepack": "npm run build",
     "test": "vitest run",
     "test:watch": "vitest",

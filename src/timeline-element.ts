@@ -13,28 +13,31 @@ import { addDaysInZone, getZonedFields, isoWeekOfYear, parseWallTime, zonedWallT
 import { DefaultLocaleDataProvider } from './model/DefaultLocaleDataProvider.js';
 
 /**
- * Scalable timeline web component that supports more than one
- * resolutions ({@link Resolution}). When timeline element doesn't overflow
- * horizontally in it's parent element, it scales the content width up to fit in
- * the space available.
- * <p>
- * When this component scales up, all widths are calculated as percentages.
- * Pixel widths are used otherwise. Some browsers may not support percentages
- * accurately enough, and for those it's best to call
- * {@link #setAlwaysCalculatePixelWidths(boolean)} with 'true' to disable
- * percentage values.
- * <p>
- * There's always a minimum width calculated and updated to the timeline
- * element. Percentage values set some limitation for the component's width.
- * Wider the component (&gt; 4000px), bigger the chance to get year, month and
- * date blocks not being vertically in-line with each others.
- * <p>
- * Supports setting a scroll left position.
- * <p>
- * After construction, attach the component to it's parent and call update
- * method with a required parameters and the timeline is ready. After that, all
- * widths are calculated and all other API methods available can be used safely.
+ * Scalable, time zone aware timeline header. Renders a date range as year,
+ * month and day rows above a resolution row of hours, days, weeks, months or
+ * years ({@link Resolution}), and provides an API for converting between dates
+ * and horizontal positions.
  *
+ * When the range fits in the parent element, the timeline stretches to fill it
+ * and widths are calculated as percentages. Otherwise blocks get their minimum
+ * width, the timeline scrolls horizontally with its scroll container and only
+ * the visible resolution blocks are rendered.
+ *
+ * Set `startDateTime`, `endDateTime` and `resolution`; the timeline renders and
+ * calculates its widths when attached. The positioning API can be used after
+ * the first update has completed.
+ *
+ * @summary Scalable, time zone aware timeline header for scheduling views.
+ *
+ * @cssprop [--timeline-row-background=#d0d0d0] - Background of header rows (year, month, day).
+ * @cssprop [--timeline-row-even-background=#ddd] - Background of every even month and day block in the header.
+ * @cssprop [--timeline-row-height=15px] - Height of a header row.
+ * @cssprop [--timeline-row-font-size=10px] - Font size of a header row.
+ * @cssprop [--timeline-col-background-color=#ddd] - Background of resolution blocks.
+ * @cssprop [--timeline-col-even-background-color=#ccc] - Background of even resolution blocks.
+ * @cssprop [--timeline-col-weekend=#ccc] - Background of weekend resolution blocks.
+ * @cssprop [--timeline-col-font-size=10px] - Font size of resolution blocks.
+ * @cssprop [--timeline-col-current=#ffe082] - Background of the current-date highlight.
  */
 @customElement('timeline-element')
 export class TimelineElement extends LitElement {
@@ -502,13 +505,13 @@ export class TimelineElement extends LitElement {
     if (this.scrollHandler) {
       return;
     }
-    let timeline = this;
+    const timeline = this;
     this.scrollContainer = this.setupScrollContainer();
     this.scrollHandler = function (e: any) {
       window.requestAnimationFrame(function () {
-        let container: any = timeline.scrollContainer;
-        let sl: number = container.scrollLeft || container.scrollX;
-        let st: number = container.scrollTop || container.scrollY;
+        const container: any = timeline.scrollContainer;
+        const sl: number = container.scrollLeft || container.scrollX;
+        const st: number = container.scrollTop || container.scrollY;
         if (sl != timeline.previousContainerScrollLeft) {
           timeline.setScrollLeft(sl);
           timeline.previousContainerScrollLeft = sl;
@@ -550,9 +553,9 @@ export class TimelineElement extends LitElement {
   }
 
   calculateResolutionMinWidth(): number {
-    let resDivMeasure: HTMLDivElement = document.createElement('div');
+    const resDivMeasure: HTMLDivElement = document.createElement('div');
     resDivMeasure.classList.add(TimelineElement.STYLE_ROW, TimelineElement.STYLE_RESOLUTION);
-    let resBlockMeasure: HTMLDivElement = document.createElement('div');
+    const resBlockMeasure: HTMLDivElement = document.createElement('div');
     if (this.resolution === Resolution.Week) {
       // configurable with '.col.w.measure' selector
       resBlockMeasure.classList.add(TimelineElement.STYLE_COL, TimelineElement.STYLE_WEEK, TimelineElement.STYLE_MEASURE);
@@ -619,8 +622,8 @@ export class TimelineElement extends LitElement {
    * started whenever the month (or year) of the given date changes.
    */
   registerMonthOrYearResolutionBlock(index: number, date: Date) {
-    let key: string = this.getMonthOrYearResolutionBlockKey(date);
-    let lastIndex: number = this.resBlockKeys.length - 1;
+    const key: string = this.getMonthOrYearResolutionBlockKey(date);
+    const lastIndex: number = this.resBlockKeys.length - 1;
     if (index == 0 || lastIndex < 0 || this.resBlockKeys[lastIndex] !== key) {
       this.resolutionBlockCount++;
       this.resBlockKeys.push(key);
@@ -656,7 +659,7 @@ export class TimelineElement extends LitElement {
 
   timelineBlocks(rowData: BlockRowData, style: string) {
     const itemTemplates = [];
-    for (let entry of rowData.getBlockEntries()) {
+    for (const entry of rowData.getBlockEntries()) {
       itemTemplates.push(html`${entry[1]}`);
     }
     if (this.isAlwaysCalculatePixelWidths()) {
@@ -676,8 +679,8 @@ export class TimelineElement extends LitElement {
   }
 
   createSpacerBlock(className: string): HTMLDivElement {
-      let block: HTMLDivElement = document.createElement('div');
-      block.classList.add(TimelineElement.STYLE_ROW, TimelineElement.STYLE_YEAR, TimelineElement.STYLE_SPACER);
+      const block: HTMLDivElement = document.createElement('div');
+      block.classList.add(TimelineElement.STYLE_ROW, className, TimelineElement.STYLE_SPACER);
       block.innerText = " ";
       block.style.display = "none"; // not visible by default
       this.spacerBlocks.push(block);
@@ -690,7 +693,7 @@ export class TimelineElement extends LitElement {
   }
 
   getParentElement(node: any): any {
-    var parent = node.parentNode;
+    let parent = node.parentNode;
     if (!parent || parent.nodeType != 1) {
       parent = null;
     }
@@ -700,7 +703,7 @@ export class TimelineElement extends LitElement {
   getDay(date: Date): string {
     // by adjusting the date to the middle of the day before formatting is a
     // workaround to avoid DST issues with DateTimeFormatter.
-    let adjusted: Date = DateUtil.adjustToMiddleOfDay(date, this.localeDataProvider.getTimeZone());
+    const adjusted: Date = DateUtil.adjustToMiddleOfDay(date, this.localeDataProvider.getTimeZone());
     return this.localeDataProvider.formatDate(adjusted, "d");
   }
 
@@ -709,7 +712,7 @@ export class TimelineElement extends LitElement {
   }
 
   getMonth(date: Date): number {
-      let m: string = this.localeDataProvider.formatDate(date, "M");
+      const m: string = this.localeDataProvider.formatDate(date, "M");
       return parseInt(m) - 1;
   }
 
@@ -739,16 +742,16 @@ export class TimelineElement extends LitElement {
   }
 
   addDayBlock(currentDay: string, date: Date): string {
-    let day: string = this.getDay(date);
+    const day: string = this.getDay(date);
 
     return this.addBlock(currentDay, day, date, this.dayRowData, (day: string, key: string, date: Date) => {
-      let block: HTMLDivElement = this.addDayBlockElement(key, this.formatDayCaption(day, date));
+      const block: HTMLDivElement = this.addDayBlockElement(key, this.formatDayCaption(day, date));
       block.dataset.day = this.localeDataProvider.formatDate(date, TimelineElement.CURRENT_DAY_FORMAT);
     });
   }
 
   addMonthBlock(currentMonth: string, date: Date): string {
-    let month: number = this.getMonth(date);
+    const month: number = this.getMonth(date);
 
     return this.addBlock(currentMonth, ""+month, date, this.monthRowData, (target: string, key: string, date: Date) => {
       this.addMonthBlockElement(key, this.formatMonthCaption(month, date));
@@ -756,7 +759,7 @@ export class TimelineElement extends LitElement {
   }
 
   addYearBlock(currentYear: string, date: Date): string {
-    let year: string = this.getYear(date);
+    const year: string = this.getYear(date);
 
     return this.addBlock(currentYear, year, date, this.yearRowData, (year: string, key: string, date: Date) => {
       this.addYearBlockElement(key, this.formatYearCaption(year, date));
@@ -776,7 +779,7 @@ export class TimelineElement extends LitElement {
   }
 
   createTimelineBlock(key: string, text: string, styleSuffix: string, rowData: BlockRowData): HTMLDivElement {
-      let div: HTMLDivElement = document.createElement('div');
+      const div: HTMLDivElement = document.createElement('div');
       div.classList.add(TimelineElement.STYLE_ROW, styleSuffix);
       div.innerText = text;
       rowData.setBlockLength(key, 1);
@@ -825,7 +828,7 @@ export class TimelineElement extends LitElement {
   }
 
   prepareTimelineForHourResolution(startDate: Date, endDate: Date) {
-    let timeline = this;
+    const timeline = this;
     this.firstDay = true;
     let hourCounter: number = this.firstHourOfRange;
     this.prepareTimelineForHour(DateTimeConstants.HOUR_INTERVAL, startDate, endDate, <IResolutionBlockRegisterer>{
@@ -846,14 +849,14 @@ export class TimelineElement extends LitElement {
     let currentMonth = null;
     let currentDay = null;
     let pos: Date = startDate;
-    let end: Date = endDate;
+    const end: Date = endDate;
     let index: number = 0;
-    let lastTimelineBlock: boolean = false;
+    let lastTimelineBlock: boolean;
     let date: Date;
 
     while (pos.getTime() <= end.getTime()) {
       date = pos;
-      let nextHour: Date = new Date(pos.getTime() + interval);
+      const nextHour: Date = new Date(pos.getTime() + interval);
       lastTimelineBlock = nextHour.getTime() > end.getTime();
 
       resBlockRegisterer.registerResolutionBlock(index, date, currentYear, lastTimelineBlock);
@@ -873,7 +876,7 @@ export class TimelineElement extends LitElement {
   }
 
   prepareTimelineForDayOrWeekResolution(startDate: Date, endDate: Date) {
-    let timeline = this;
+    const timeline = this;
     let dayCounter: number = this.firstDayOfRange;
     let weekday: Weekday;
     let firstWeek: boolean = true;
@@ -914,7 +917,7 @@ export class TimelineElement extends LitElement {
       // One block per calendar day, positioned at 12:00 wall-clock time. Stepping by
       // calendar days in the zone handles 23h/25h DST switch days.
       let date: Date = DateUtil.adjustToMiddleOfDay(startDate, timeZone);
-      let end: Date = endDate;
+      const end: Date = endDate;
       let index: number = 0;
       let lastTimelineBlock: boolean = false;
 
@@ -966,13 +969,13 @@ export class TimelineElement extends LitElement {
  * @return
  */
   public calculateTimelineWidth(): number {
-    let last: HTMLElement = this.getLastResolutionElement();
+    const last: HTMLElement = this.getLastResolutionElement();
     if (last === null) {
       return 0.0;
     }
-    let r: number = ElementUtil.getRight(last);
-    let l: number = ElementUtil.getLeft(this.getFirstResolutionElement());
-    let timelineRealWidth: number = r - l;
+    const r: number = ElementUtil.getRight(last);
+    const l: number = ElementUtil.getLeft(this.getFirstResolutionElement());
+    const timelineRealWidth: number = r - l;
     return timelineRealWidth;
   }
 
@@ -997,10 +1000,10 @@ export class TimelineElement extends LitElement {
  * @return Left offset in percentage.
  */
   public getLeftPositionPercentageForDate(date: Date, contentWidth: number): number {
-    let timelineLeft: number = this.getLeftPositionForDate(date);
-    let relativeLeft: number = this.convertRelativeLeftPosition(timelineLeft, contentWidth);
+    const timelineLeft: number = this.getLeftPositionForDate(date);
+    const relativeLeft: number = this.convertRelativeLeftPosition(timelineLeft, contentWidth);
 
-    let width: number = this.getResolutionWidth();
+    const width: number = this.getResolutionWidth();
     if (width <= 0) {
       return 0; // not rendered (yet)
     }
@@ -1020,14 +1023,14 @@ export class TimelineElement extends LitElement {
    * @return Left offset as a String value.
    */
   public getLeftPositionPercentageStringForDate(date: Date, contentWidth: number): string {
-    let timelineLeft: number = this.getLeftPositionForDate(date);
-    let relativeLeft: number = this.convertRelativeLeftPosition(timelineLeft, contentWidth);
+    const timelineLeft: number = this.getLeftPositionForDate(date);
+    const relativeLeft: number = this.convertRelativeLeftPosition(timelineLeft, contentWidth);
 
-    let width: number = this.getResolutionWidth();
+    const width: number = this.getResolutionWidth();
     if (width <= 0) {
       return "0%"; // not rendered (yet)
     }
-    let calc: string = this.createCalcCssValue(width, relativeLeft);
+    const calc: string = this.createCalcCssValue(width, relativeLeft);
 
     if (calc != null) {
       return calc;
@@ -1040,9 +1043,9 @@ export class TimelineElement extends LitElement {
     if (!(rangeWidth > 0)) {
       return "0%"; // e.g. parent element not rendered (yet)
     }
-    let rangeLeft: number = this.getLeftPositionForDateRange(date, rangeWidth, rangeStartDate, rangeEndDate);
-    let width: number = rangeWidth;
-    let calc: string = this.createCalcCssValue(width, rangeLeft);
+    const rangeLeft: number = this.getLeftPositionForDateRange(date, rangeWidth, rangeStartDate, rangeEndDate);
+    const width: number = rangeWidth;
+    const calc: string = this.createCalcCssValue(width, rangeLeft);
 
     if (calc != null) {
       return calc;
@@ -1061,7 +1064,7 @@ export class TimelineElement extends LitElement {
    * @return
    */
   public getWidthPercentageStringForDateInterval(interval: number): string {
-    let range: number = this.internalInclusiveEndDateTime.getTime() - this.internalInclusiveStartDateTime.getTime();
+    const range: number = this.internalInclusiveEndDateTime.getTime() - this.internalInclusiveStartDateTime.getTime();
     return this.getWidthPercentageStringForDateIntervalForRange(interval, range);
   }
 
@@ -1070,7 +1073,7 @@ export class TimelineElement extends LitElement {
     if (!(range > 0)) {
       return "0%"; // e.g. zero-length parent range
     }
-    let calc: string = this.createCalcCssValue(range, interval);
+    const calc: string = this.createCalcCssValue(range, interval);
     if (calc != null) {
       return calc;
     }
@@ -1090,14 +1093,14 @@ export class TimelineElement extends LitElement {
   }
 
   public getLeftPositionForDateRange(date: Date, rangeWidth: number, rangeStartDate: Date, rangeEndDate: Date): number {
-    let width: number = rangeWidth;
-    let range: number = rangeEndDate.getTime() - rangeStartDate.getTime();
+    const width: number = rangeWidth;
+    const range: number = rangeEndDate.getTime() - rangeStartDate.getTime();
     if (range <= 0) {
       return 0;
     }
-    let p: number = width / range;
-    let offset: number = date.getTime() - rangeStartDate.getTime();
-    let left: number = p * offset;
+    const p: number = width / range;
+    const offset: number = date.getTime() - rangeStartDate.getTime();
+    const left: number = p * offset;
     return left;
   }
 
@@ -1114,7 +1117,7 @@ export class TimelineElement extends LitElement {
   }
 
   public getDateForLeftPositionNoticeDST(left: number, noticeDST: boolean): Date {
-    let width: number = this.getResolutionWidth();
+    const width: number = this.getResolutionWidth();
     if (width <= 0) {
       return null;
     }
@@ -1122,9 +1125,9 @@ export class TimelineElement extends LitElement {
     if (noticeDST) {
       range = this.adjustDateRangeByDST(range);
     }
-    let p: number = range / width;
-    let offset: number = p * left;
-    let date: Date = new Date(this.internalInclusiveStartDateTime.getTime() + offset);
+    const p: number = range / width;
+    const offset: number = p * left;
+    const date: Date = new Date(this.internalInclusiveStartDateTime.getTime() + offset);
 
     console.log("Zoned: " + this.localeDataProvider.formatDate(date, "dd. HH:mm") + "  DST: "
       + this.localeDataProvider.getDaylightAdjustment(date) / 60000);
@@ -1139,13 +1142,13 @@ export class TimelineElement extends LitElement {
    * @return
    */
   public convertRelativeLeftPosition(left: number, contentWidthToConvertFor: number): number {
-      let width: number = this.getResolutionWidth();
+      const width: number = this.getResolutionWidth();
       if (width <= 0 || contentWidthToConvertFor <= 0) {
           return 0;
       }
 
-      let relativePosition: number = (1.0 / contentWidthToConvertFor) * left;
-      let timelineLeft: number = relativePosition * width;
+      const relativePosition: number = (1.0 / contentWidthToConvertFor) * left;
+      const timelineLeft: number = relativePosition * width;
       return timelineLeft;
   }
 
@@ -1156,8 +1159,8 @@ export class TimelineElement extends LitElement {
      */
     // 'range' is a wall-clock range (see toNormalDate()); remove the DST
     // difference between start and end to get the real elapsed range.
-    let dstStart = this.localeDataProvider.getDaylightAdjustment(this.internalInclusiveStartDateTime);
-    let dstEnd = this.localeDataProvider.getDaylightAdjustment(this.internalInclusiveEndDateTime);
+    const dstStart = this.localeDataProvider.getDaylightAdjustment(this.internalInclusiveStartDateTime);
+    const dstEnd = this.localeDataProvider.getDaylightAdjustment(this.internalInclusiveEndDateTime);
     return range - (dstEnd - dstStart);
   }
 
@@ -1259,15 +1262,15 @@ export class TimelineElement extends LitElement {
   }
 
   updateBlockWidths(rowData: BlockRowData) {
-    for (let entry of rowData.getBlockEntries()) {
+    for (const entry of rowData.getBlockEntries()) {
       this.setWidth(entry[1], rowData.getBlockLength(entry[0]));
     }
   }
 
   updateSpacerBlocks(dayWidthPx: number) {
-    let spaceLeft: number = this.getResolutionDivWidth() - (this.blocksInRange * dayWidthPx);
+    const spaceLeft: number = this.getResolutionDivWidth() - (this.blocksInRange * dayWidthPx);
     if (spaceLeft > 0) {
-      for (let e of this.spacerBlocks) {
+      for (const e of this.spacerBlocks) {
         e.style.removeProperty("display");
         e.style.width = spaceLeft + "px";
       }
@@ -1283,7 +1286,7 @@ export class TimelineElement extends LitElement {
   }
 
   hideSpacerBlocks() {
-    for (let e of this.spacerBlocks) {
+    for (const e of this.spacerBlocks) {
       e.style.display = "none";
     }
   }
@@ -1379,39 +1382,39 @@ export class TimelineElement extends LitElement {
   }
 
   createResolutionBlock(): HTMLDivElement {
-    let resBlock: HTMLDivElement = document.createElement('div');
+    const resBlock: HTMLDivElement = document.createElement('div');
     resBlock.classList.add("col");
     return resBlock;
   }
 
   createHourResolutionBlock(): HTMLDivElement {
-    let resBlock: HTMLDivElement = this.createResolutionBlock();
+    const resBlock: HTMLDivElement = this.createResolutionBlock();
     resBlock.classList.add("h", TimelineElement.STYLE_CENTER);
     return resBlock;
   }
 
   createDayResolutionBlock(): HTMLDivElement {
-    let resBlock: HTMLDivElement = this.createResolutionBlock();
+    const resBlock: HTMLDivElement = this.createResolutionBlock();
     resBlock.classList.add(TimelineElement.STYLE_CENTER);
     return resBlock;
   }
 
   createWeekResolutionBlock(): HTMLDivElement {
-    let resBlock: HTMLDivElement = this.createResolutionBlock();
+    const resBlock: HTMLDivElement = this.createResolutionBlock();
     resBlock.classList.add("w", TimelineElement.STYLE_CENTER);
     return resBlock;
   }
 
   createMonthResolutionBlock(): HTMLDivElement {
     // width is set explicitly for each block, see updateMonthOrYearResolutionBlockWidths()
-    let resBlock: HTMLDivElement = this.createResolutionBlock();
+    const resBlock: HTMLDivElement = this.createResolutionBlock();
     resBlock.classList.add(TimelineElement.STYLE_MONTH_RES);
     return resBlock;
   }
 
   createYearResolutionBlock(): HTMLDivElement {
     // width is set explicitly for each block, see updateMonthOrYearResolutionBlockWidths()
-    let resBlock: HTMLDivElement = this.createResolutionBlock();
+    const resBlock: HTMLDivElement = this.createResolutionBlock();
     resBlock.classList.add(TimelineElement.STYLE_YEAR_RES);
     return resBlock;
   }
@@ -1428,26 +1431,24 @@ export class TimelineElement extends LitElement {
   }
 
   showResolutionBlocksOnView() {
-    let positionLeftSnapshot: number = this.positionLeft;
+    const positionLeftSnapshot: number = this.positionLeft;
     let datePos: number = positionLeftSnapshot;
     this.firstWeekBlockHidden = false;
 
     let left: number = Math.floor(positionLeftSnapshot);
     if (positionLeftSnapshot > 0 && this.resBlockWidthPx > 0) {
-      let overflow: number = 0.0;
-      let firstResBlockShort: boolean = this.isFirstResBlockShort();
-      overflow = this.getScrollOverflowForResolutionBlock(positionLeftSnapshot, left, firstResBlockShort);
+      const firstResBlockShort: boolean = this.isFirstResBlockShort();
+      const overflow: number = this.getScrollOverflowForResolutionBlock(positionLeftSnapshot, left, firstResBlockShort);
       left = Math.floor(positionLeftSnapshot - overflow);
       datePos = this.adjustLeftPositionForDateDetection(left);
     }
     if (datePos < 0.0) {
       datePos = positionLeftSnapshot;
     }
-    let leftDate: Date;
-    let noticeDst: boolean = this.resolution === Resolution.Hour;
-    leftDate = this.getDateForLeftPositionNoticeDST(datePos, noticeDst);
+    const noticeDst: boolean = this.resolution === Resolution.Hour;
+    const leftDate: Date = this.getDateForLeftPositionNoticeDST(datePos, noticeDst);
 
-    let containerWidth: number = ElementUtil.getWidth(this.getParentElement(this));
+    const containerWidth: number = ElementUtil.getWidth(this.getParentElement(this));
     this.fillTimelineForResolution(leftDate,
       new Date(Math.min(this.internalInclusiveEndDateTime.getTime(), this.getDateForLeftPositionNoticeDST(datePos + containerWidth, noticeDst).getTime())), left);
 
@@ -1509,8 +1510,8 @@ export class TimelineElement extends LitElement {
     if (!this.isDayRowVisible()) {
       return;
     }
-    for (let entry of this.dayRowData.getBlockEntries()) {
-      let block: HTMLElement = <HTMLElement>entry[1];
+    for (const entry of this.dayRowData.getBlockEntries()) {
+      const block: HTMLElement = <HTMLElement>entry[1];
       this.setCurrentStyle(block, this.currentDayString != null && block.dataset.day === this.currentDayString);
     }
   }
@@ -1552,8 +1553,8 @@ export class TimelineElement extends LitElement {
 
   getScrollOverflowForRegularResoultionBlock(positionLeftSnapshot: number, firstResBlockShort: boolean): number {
     let overflow: number;
-    let firstBlockWidth: number = this.getFirstResolutionElementWidth();
-    let positionLeft: number = (positionLeftSnapshot - (firstResBlockShort ? firstBlockWidth : 0));
+    const firstBlockWidth: number = this.getFirstResolutionElementWidth();
+    const positionLeft: number = (positionLeftSnapshot - (firstResBlockShort ? firstBlockWidth : 0));
     overflow = positionLeft % this.resBlockWidthPx;
     if (firstResBlockShort) {
       overflow += firstBlockWidth;
@@ -1609,20 +1610,20 @@ export class TimelineElement extends LitElement {
   }
 
   getLastResolutionElement(): HTMLElement {
-    let div: HTMLDivElement = this.resolutionDiv;
+    const div: HTMLDivElement = this.resolutionDiv;
     if (!div) {
       return null;
     }
-    let nodeList: NodeListOf<ChildNode> = div.childNodes;
+    const nodeList: NodeListOf<ChildNode> = div.childNodes;
     if (!nodeList) {
       return null;
     }
-    let blockCount: number = nodeList.length;
+    const blockCount: number = nodeList.length;
     if (blockCount < 1) {
       return null;
     }
     if (this.containsResBlockSpacer()) {
-      let index: number = blockCount - 2;
+      const index: number = blockCount - 2;
       if (blockCount > 1 && index >= 0) {
         return <HTMLElement>this.resolutionDiv.childNodes.item(index);
       }
@@ -1691,7 +1692,7 @@ export class TimelineElement extends LitElement {
   createCalcCssValue(v: number, multiplier: number): string {
     if (this.ie) {
       // see comments in createCalcCssValue(int, Integer)
-      let percents: number = 100.0 / v * multiplier;
+      const percents: number = 100.0 / v * multiplier;
       return "calc(" + percents + "%)";
     }
     return null;
@@ -1704,14 +1705,14 @@ export class TimelineElement extends LitElement {
       } else {
         this.resolutionDiv.style.removeProperty("display");
       }
-      let firstResBlockIsShort: boolean = this.isFirstResBlockShort();
-      let lastResBlockIsShort: boolean = this.isLastResBlockShort();
+      const firstResBlockIsShort: boolean = this.isFirstResBlockShort();
+      const lastResBlockIsShort: boolean = this.isLastResBlockShort();
       // when setPositionForEachBlock is true, set width for each block explicitly.
       let count: number = this.resolutionDiv.childElementCount;
       if (this.containsResBlockSpacer()) {
         count--;
       }
-      let lastIndex: number = count - 1;
+      const lastIndex: number = count - 1;
       let i: number;
       let resBlock: HTMLElement;
       for (i = 0; i < count; i++) {
@@ -1731,7 +1732,7 @@ export class TimelineElement extends LitElement {
     } else {
       // set widths by updating injected styles in one place. Faster than
       // setting widths explicitly for each element.
-      let center: string = this.getWidthStyleValue(pct);
+      const center: string = this.getWidthStyleValue(pct);
       let first: string = center;
       let last: string = center;
       if (this.isFirstResBlockShort()) {
@@ -1753,9 +1754,9 @@ export class TimelineElement extends LitElement {
    */
   updateMonthOrYearResolutionBlockWidths() {
     this.resolutionDiv.style.removeProperty("display");
-    let count: number = Math.min(this.resolutionDiv.childElementCount, this.resBlockDayCounts.length);
+    const count: number = Math.min(this.resolutionDiv.childElementCount, this.resBlockDayCounts.length);
     for (let i = 0; i < count; i++) {
-      let resBlock: HTMLElement = <HTMLElement>this.resolutionDiv.children.item(i);
+      const resBlock: HTMLElement = <HTMLElement>this.resolutionDiv.children.item(i);
       if (resBlock === this.resSpacerDiv) {
         continue;
       }
@@ -1803,12 +1804,12 @@ export class TimelineElement extends LitElement {
   }
 
   setCssPercentageWidth(element: HTMLElement, daysInRange: number, width: number, position: number) {
-    let pct: string = this.createCalcCssValue(daysInRange, position);
+    const pct: string = this.createCalcCssValue(daysInRange, position);
     this.setCssPercentageWidthFor(element, position * width, pct);
   }
 
   getCssPercentageWidth(daysInRange: number, width: number, position: number): string {
-    let pct: string = this.createCalcCssValue(daysInRange, position);
+    const pct: string = this.createCalcCssValue(daysInRange, position);
     return this.getPercentageWidthString(position * width, pct);
   }
 
@@ -1845,7 +1846,7 @@ export class TimelineElement extends LitElement {
    * data collected in prepareTimelineForDayOrWeekResolution().
    */
   fillTimelineForMonthOrYearResolution() {
-    let childCount: number = this.resolutionDiv.childElementCount;
+    const childCount: number = this.resolutionDiv.childElementCount;
     // currentDayString is 'yyyy-MM-dd'; take 'yyyy-MM' or 'yyyy' part of it.
     let currentKey: string = null;
     if (this.currentDayString != null) {
@@ -1856,8 +1857,8 @@ export class TimelineElement extends LitElement {
         this.logIndexOutOfBounds(this.resolution === Resolution.Year ? "year" : "month", i, childCount);
         return;
       }
-      let resBlock: HTMLElement = <HTMLElement>this.resolutionDiv.children.item(i);
-      let date: Date = this.resBlockStartDates[i];
+      const resBlock: HTMLElement = <HTMLElement>this.resolutionDiv.children.item(i);
+      const date: Date = this.resBlockStartDates[i];
       this.fillMonthOrYearResolutionBlock(resBlock, date, i % 2 === 1, currentKey != null && this.resBlockKeys[i] === currentKey);
     }
   }
@@ -1877,7 +1878,7 @@ export class TimelineElement extends LitElement {
   }
 
   fillTimelineForHourResolution(startDate: Date, endDate: Date, left: number) {
-    let timeline = this;
+    const timeline = this;
     this.firstDay = true;
     let hourCounter: number;
     let even: boolean;
@@ -1889,9 +1890,9 @@ export class TimelineElement extends LitElement {
       },
 
       fillResolutionBlock(index: number, date: Date, currentYear: string, lastTimelineBlock: boolean) {
-        let childCount: number = timeline.resolutionDiv.childElementCount;
+        const childCount: number = timeline.resolutionDiv.childElementCount;
         if (timeline.isValidChildIndex(index, childCount)) {
-          let resBlock: HTMLDivElement = <HTMLDivElement>timeline.resolutionDiv.childNodes.item(index);
+          const resBlock: HTMLDivElement = <HTMLDivElement>timeline.resolutionDiv.childNodes.item(index);
           timeline.fillHourResolutionBlock(resBlock, date, index, hourCounter, lastTimelineBlock, left, even);
           hourCounter = (hourCounter + 1) % 24;
           even = !even;
@@ -1902,18 +1903,18 @@ export class TimelineElement extends LitElement {
       },
 
       isEven(startDate: Date): boolean {
-        let normalDate: Date = timeline.toNormalDate(startDate);
+        const normalDate: Date = timeline.toNormalDate(startDate);
         if (timeline.normalStartDate.getTime() < normalDate.getTime()) {
-          let hours: number = Math.floor(((normalDate.getTime() - timeline.normalStartDate.getTime()) / DateTimeConstants.HOUR_INTERVAL));
+          const hours: number = Math.floor(((normalDate.getTime() - timeline.normalStartDate.getTime()) / DateTimeConstants.HOUR_INTERVAL));
           return (hours % 2) == 1;
         }
         return false;
       },
 
       getFirstHourOfVisibleRange(startDate: Date): number {
-        let normalDate: Date = timeline.toNormalDate(startDate);
+        const normalDate: Date = timeline.toNormalDate(startDate);
         if (timeline.normalStartDate.getTime() < normalDate.getTime()) {
-          let hours: number = Math.floor(((normalDate.getTime() - timeline.normalStartDate.getTime()) / DateTimeConstants.HOUR_INTERVAL));
+          const hours: number = Math.floor(((normalDate.getTime() - timeline.normalStartDate.getTime()) / DateTimeConstants.HOUR_INTERVAL));
           return ((timeline.firstHourOfRange + hours) % 24);
         }
         return timeline.firstHourOfRange;
@@ -1922,7 +1923,7 @@ export class TimelineElement extends LitElement {
   }
 
   fillTimelineForDayResolution(startDate: Date, endDate: Date, left: number) {
-    let timeline = this;
+    const timeline = this;
     let dayCounter: number;
     let even: boolean;
     let firstWeek: boolean = true;
@@ -1951,9 +1952,9 @@ export class TimelineElement extends LitElement {
       },
 
       fillDayBlock: function (left: number, index: number, date: Date) {
-        let childCount: number = timeline.resolutionDiv.childElementCount;
+        const childCount: number = timeline.resolutionDiv.childElementCount;
         if (timeline.isValidChildIndex(index, childCount)) {
-          let resBlock: HTMLDivElement = <HTMLDivElement>timeline.resolutionDiv.childNodes.item(index);
+          const resBlock: HTMLDivElement = <HTMLDivElement>timeline.resolutionDiv.childNodes.item(index);
           timeline.fillDayResolutionBlock(resBlock, date, index, timeline.isWeekEnd(dayCounter), left);
         } else {
           timeline.logIndexOutOfBounds("day", index, childCount);
@@ -1969,7 +1970,7 @@ export class TimelineElement extends LitElement {
           even = !even;
         }
         if (index == 0 || weekday == Weekday.First) {
-          let childCount: number = timeline.resolutionDiv.childElementCount;
+          const childCount: number = timeline.resolutionDiv.childElementCount;
           if (timeline.isValidChildIndex(weekIndex, childCount)) {
             resBlock = <HTMLDivElement>timeline.resolutionDiv.childNodes.item(weekIndex);
           } else {
@@ -1994,7 +1995,7 @@ export class TimelineElement extends LitElement {
       },
 
       isEven: function (startDate: Date, startDay: number): boolean {
-        let visibleRangeNormalStartDate: Date = timeline.toNormalDate(startDate);
+        const visibleRangeNormalStartDate: Date = timeline.toNormalDate(startDate);
         if (timeline.normalStartDate.getTime() < visibleRangeNormalStartDate.getTime()) {
           let daysHidden: number = Math.floor(((visibleRangeNormalStartDate.getTime() - timeline.normalStartDate.getTime()) / DateTimeConstants.DAY_INTERVAL));
           console.log("Days hidden: " + daysHidden);
@@ -2002,21 +2003,21 @@ export class TimelineElement extends LitElement {
           if (daysHidden === 0) {
             return false;
           }
-          let daysLeftInFirstWeek: number = this.calcDaysLeftInFirstWeek(startDay);
+          const daysLeftInFirstWeek: number = this.calcDaysLeftInFirstWeek(startDay);
           if (daysHidden > daysLeftInFirstWeek) {
             daysHidden -= daysLeftInFirstWeek;
           }
-          let weeks: number = daysHidden / DateTimeConstants.DAYS_IN_WEEK;
-          let even: boolean = (weeks % 2) === 1;
+          const weeks: number = daysHidden / DateTimeConstants.DAYS_IN_WEEK;
+          const even: boolean = (weeks % 2) === 1;
           return (timeline.firstWeekBlockHidden) ? !even : even;
         }
         return false;
       },
 
       getFirstDayOfVisibleRange: function (startDate: Date): number {
-        let visibleRangeNormalStartDate: Date = timeline.toNormalDate(startDate);
+        const visibleRangeNormalStartDate: Date = timeline.toNormalDate(startDate);
         if (timeline.normalStartDate.getTime() < visibleRangeNormalStartDate.getTime()) {
-          let days: number = Math.floor(((visibleRangeNormalStartDate.getTime() - timeline.normalStartDate.getTime()) / DateTimeConstants.DAY_INTERVAL));
+          const days: number = Math.floor(((visibleRangeNormalStartDate.getTime() - timeline.normalStartDate.getTime()) / DateTimeConstants.DAY_INTERVAL));
           return ((timeline.firstDayOfRange - 1 + days) % 7) + 1;
         }
         return timeline.firstDayOfRange;
@@ -2026,23 +2027,23 @@ export class TimelineElement extends LitElement {
   }
 
   logIndexOutOfBounds(indexName: string, index: number, childCount: number) {
-    console.log("${indexName} index ${index} out of bounds with childCount ${childCount}. Can't fill content.");
+    console.log(`${indexName} index ${index} out of bounds with childCount ${childCount}. Can't fill content.`);
   }
 
   fillTimelineForHour(interval: number, startDate: Date, endDate: Date,
     resBlockFiller: IResolutionBlockFiller) {
-    let currentYear: string = null;
+    const currentYear: string = null;
     let pos: Date = startDate;
-    let end: Date = endDate;
+    const end: Date = endDate;
     let index: number = 0;
-    let lastTimelineBlock: boolean = false;
+    let lastTimelineBlock: boolean;
     let date: Date;
 
     resBlockFiller.setup();
 
     while (pos <= end) {
       date = pos;
-      let nextHour: Date = new Date(pos.getTime() + interval);
+      const nextHour: Date = new Date(pos.getTime() + interval);
       lastTimelineBlock = nextHour.getTime() > end.getTime();
 
       resBlockFiller.fillResolutionBlock(index, date, currentYear, lastTimelineBlock);
@@ -2053,11 +2054,11 @@ export class TimelineElement extends LitElement {
   }
 
   fillTimelineForDayOrWeek(interval: number, startDate: Date, endDate: Date, resBlockFiller: IResolutionBlockFiller) {
-    let currentYear: string = null;
+    const currentYear: string = null;
     const timeZone: string = this.localeDataProvider.getTimeZone();
     // Same calendar-day stepping as prepareTimelineForDayOrWeek().
     let date: Date = DateUtil.adjustToMiddleOfDay(startDate, timeZone);
-    let end: Date = endDate;
+    const end: Date = endDate;
     let index: number = 0;
     let lastTimelineBlock: boolean = false;
 
@@ -2119,12 +2120,12 @@ export class TimelineElement extends LitElement {
     }
 
     if (firstWeek && (weekDay === Weekday.Last || lastBlock)) {
-      let firstEl: HTMLElement = <HTMLElement>this.resolutionDiv.firstElementChild;
+      const firstEl: HTMLElement = <HTMLElement>this.resolutionDiv.firstElementChild;
       if (!firstEl.classList.contains(TimelineElement.STYLE_FIRST)) {
         firstEl.classList.add(TimelineElement.STYLE_FIRST);
       }
     } else if (lastBlock) {
-      let lastEl: HTMLElement = <HTMLElement>this.resolutionDiv.lastChild;
+      const lastEl: HTMLElement = <HTMLElement>this.resolutionDiv.lastChild;
       if (!lastEl.classList.contains(TimelineElement.STYLE_LAST)) {
         lastEl.classList.add(TimelineElement.STYLE_LAST);
       }

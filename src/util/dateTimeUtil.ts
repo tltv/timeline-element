@@ -8,25 +8,25 @@ export class DateTimeConstants {
 }
 
 export function atEndOfDay(date: Date): Date {
-  let endOfDay = new Date(date);
+  const endOfDay = new Date(date);
   endOfDay.setHours(23, 59, 59, 999);
   return endOfDay;
 }
 
 export function atStartOfDay(date: Date): Date {
-  let startOfDay = new Date(date);
+  const startOfDay = new Date(date);
   startOfDay.setHours(0, 0, 0, 0);
   return startOfDay;
 }
 
 export function atEndOfHour(date: Date): Date {
-  let endOfHour = new Date(date);
+  const endOfHour = new Date(date);
   endOfHour.setMinutes(59, 59, 999);
   return endOfHour;
 }
 
 export function atStartOfHour(date: Date): Date {
-  let startOfHour = new Date(date);
+  const startOfHour = new Date(date);
   startOfHour.setMinutes(0, 0, 0);
   return startOfHour;
 }
