@@ -126,6 +126,6 @@ to the public API.
 Changes before 1.0.25 are not listed here; see the
 [commit history](https://github.com/tltv/timeline-element/commits/master).
 
-[1.1.0]: https://github.com/tltv/timeline-element/compare/v1.0.26...HEAD
+[1.1.0]: https://github.com/tltv/timeline-element/compare/v1.0.26...v1.1.0
 [1.0.26]: https://github.com/tltv/timeline-element/compare/v1.0.25...v1.0.26
 [1.0.25]: https://github.com/tltv/timeline-element/compare/v1.0.24...v1.0.25
