@@ -191,6 +191,107 @@ export function isoWeekOfYear(year: number, month: number, day: number): number 
   return Math.floor((date.getTime() - firstDayOfWeekYear) / DAY_MS / 7) + 1;
 }
 
+/** Days since 1970-01-01 of a calendar date (a "plain date" as a number). */
+export function epochDay(year: number, month: number, day: number): number {
+  return Math.round(wallTimeAsUtcMs({ year, month, day }) / DAY_MS);
+}
+
+/** Calendar date of an epoch day number (see epochDay()). */
+export function fromEpochDay(epochDayNumber: number): { year: number; month: number; day: number } {
+  const d = new Date(epochDayNumber * DAY_MS);
+  return { year: d.getUTCFullYear(), month: d.getUTCMonth() + 1, day: d.getUTCDate() };
+}
+
+/**
+ * Calendar dates between two dates (inclusive, epoch day numbers) that do not
+ * exist in the time zone, e.g. 2011-12-30 in Pacific/Apia when Samoa moved
+ * across the date line.
+ *
+ * A whole date can only disappear when the UTC offset jumps forward by about
+ * 24 hours, so the offset is sampled every 30 days and individual dates are
+ * checked only around such a jump. Regular DST switches never skip a date.
+ * This covers every known case (Pacific/Apia 2011, Kwajalein 1993, Manila
+ * 1844). A date that repeats when a zone moves the other way (e.g. Alaska
+ * 1867) is not reported; callers show it once.
+ */
+export function skippedDates(startEpochDay: number, endEpochDay: number, timeZone: string): Set<number> {
+  const skipped = new Set<number>();
+  const SAMPLE_DAYS = 30;
+  const offsetAt = (ed: number) => getOffsetMs(new Date(ed * DAY_MS + DAY_MS / 2), timeZone);
+  let previousDay = startEpochDay;
+  let previousOffset = offsetAt(previousDay);
+  while (previousDay < endEpochDay) {
+    const nextDay = Math.min(previousDay + SAMPLE_DAYS, endEpochDay);
+    const nextOffset = offsetAt(nextDay);
+    if (nextOffset - previousOffset >= 23 * 60 * MINUTE_MS) {
+      for (let ed = previousDay; ed <= nextDay; ed++) {
+        const { year, month, day } = fromEpochDay(ed);
+        const noon = getZonedFields(zonedWallTimeToInstant({ year, month, day, hour: 12 }, timeZone), timeZone);
+        if (noon.year !== year || noon.month !== month || noon.day !== day) {
+          skipped.add(ed);
+        }
+      }
+    }
+    previousDay = nextDay;
+    previousOffset = nextOffset;
+  }
+  return skipped;
+}
+
+/** Wall-clock date and hour, as passed to forEachHourInZone() callbacks. */
+export interface ZonedHour {
+  year: number;
+  month: number;
+  day: number;
+  hour: number;
+}
+
+/**
+ * Calls `fn` for every instant from `start` to `end` (inclusive) in steps of
+ * one real hour, with the wall-clock date and hour in the time zone.
+ *
+ * Fast path for long ranges: hours are handled in windows of 6 hours. The
+ * UTC offset is looked up at the start of each window (carried over from the
+ * previous window) and at the start of the next one; when the two are equal,
+ * all 6 hours reuse it, otherwise the window is resolved hour by hour.
+ * Assumption: an offset never changes and changes back within one 6-hour
+ * window (no real time zone does).
+ */
+export function forEachHourInZone(start: Date, end: Date, timeZone: string, fn: (instant: Date, wall: ZonedHour) => void): void {
+  const HOUR_MS = 60 * MINUTE_MS;
+  const WINDOW_MS = 6 * HOUR_MS;
+  const endMs = assertValid(end);
+  let t = assertValid(start);
+  let offset = getOffsetMs(new Date(t), timeZone);
+  const emit = (ms: number, offsetMs: number) => {
+    const wall = new Date(ms + offsetMs);
+    fn(new Date(ms), {
+      year: wall.getUTCFullYear(),
+      month: wall.getUTCMonth() + 1,
+      day: wall.getUTCDate(),
+      hour: wall.getUTCHours(),
+    });
+  };
+  while (t <= endMs) {
+    // This window emits the hours t ... t + 5h (and never past endMs).
+    const nextWindow = t + WINDOW_MS;
+    const windowLast = Math.min(nextWindow - HOUR_MS, endMs);
+    // Offset at the next window's start; for the final window, at the range end.
+    const offsetAfter = getOffsetMs(new Date(Math.min(nextWindow, endMs)), timeZone);
+    if (offsetAfter === offset) {
+      for (; t <= windowLast; t += HOUR_MS) {
+        emit(t, offset);
+      }
+    } else {
+      for (; t <= windowLast; t += HOUR_MS) {
+        emit(t, getOffsetMs(new Date(t), timeZone));
+      }
+    }
+    t = nextWindow;
+    offset = offsetAfter;
+  }
+}
+
 const WALL_TIME_PATTERN = /^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2})(?::(\d{2})(?::(\d{2})(?:\.(\d{1,3}))?)?)?)?$/;
 
 /**

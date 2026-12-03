@@ -1,6 +1,10 @@
 import { describe, expect, test } from 'vitest';
 import {
   addDaysInZone,
+  epochDay,
+  forEachHourInZone,
+  fromEpochDay,
+  skippedDates,
   formatInZone,
   getOffsetMs,
   getZonedFields,
@@ -151,6 +155,88 @@ describe('addDaysInZone', () => {
   test('day missing from the zone is skipped (Samoa, 2011-12-30)', () => {
     const d = zonedWallTimeToInstant({ year: 2011, month: 12, day: 29, hour: 12 }, 'Pacific/Apia');
     expect(intlWallTime(addDaysInZone(d, 1, 'Pacific/Apia'), 'Pacific/Apia')).toBe('2011-12-31 12:00:00');
+  });
+});
+
+describe('epochDay / fromEpochDay', () => {
+  test('round trip and known values', () => {
+    expect(epochDay(1970, 1, 1)).toBe(0);
+    expect(epochDay(2020, 3, 1) - epochDay(2020, 2, 28)).toBe(2); // leap year
+    expect(fromEpochDay(epochDay(2024, 12, 31))).toEqual({ year: 2024, month: 12, day: 31 });
+    for (let d = epochDay(1999, 12, 25); d < epochDay(2001, 1, 5); d++) {
+      const { year, month, day } = fromEpochDay(d);
+      expect(epochDay(year, month, day)).toBe(d);
+    }
+  });
+});
+
+describe('skippedDates', () => {
+  test('finds the date Samoa skipped (2011-12-30 in Pacific/Apia)', () => {
+    const skipped = skippedDates(epochDay(2011, 1, 1), epochDay(2012, 12, 31), 'Pacific/Apia');
+    expect([...skipped].map((d) => fromEpochDay(d))).toEqual([{ year: 2011, month: 12, day: 30 }]);
+  });
+
+  test.each(['Europe/London', 'America/New_York', 'Australia/Sydney', 'Australia/Lord_Howe', 'UTC'])(
+    'DST switches never skip a date (%s)', (timeZone) => {
+      expect(skippedDates(epochDay(2015, 1, 1), epochDay(2025, 12, 31), timeZone).size).toBe(0);
+    });
+
+  test('matches a day-by-day check around the date line change', () => {
+    const start = epochDay(2011, 11, 1);
+    const end = epochDay(2012, 2, 1);
+    const expected: number[] = [];
+    for (let d = start; d <= end; d++) {
+      const { year, month, day } = fromEpochDay(d);
+      const noon = getZonedFields(zonedWallTimeToInstant({ year, month, day, hour: 12 }, 'Pacific/Apia'), 'Pacific/Apia');
+      if (noon.day !== day) expected.push(d);
+    }
+    expect([...skippedDates(start, end, 'Pacific/Apia')]).toEqual(expected);
+  });
+});
+
+describe('forEachHourInZone', () => {
+  const collect = (start: Date, end: Date, timeZone: string) => {
+    const hours: string[] = [];
+    forEachHourInZone(start, end, timeZone, (instant, w) => {
+      hours.push(`${instant.toISOString()} ${w.year}-${w.month}-${w.day} ${w.hour}`);
+    });
+    return hours;
+  };
+  const oracle = (start: Date, end: Date, timeZone: string) => {
+    const hours: string[] = [];
+    for (let t = start.getTime(); t <= end.getTime(); t += HOUR) {
+      const f = getZonedFields(new Date(t), timeZone);
+      hours.push(`${new Date(t).toISOString()} ${f.year}-${f.month}-${f.day} ${f.hour}`);
+    }
+    return hours;
+  };
+
+  test.each([
+    ['Europe/London', '2020-03-27T00:00:00Z', '2020-04-02T00:00:00Z'],
+    ['Europe/London', '2020-10-23T00:00:00Z', '2020-10-28T05:00:00Z'],
+    ['America/New_York', '2020-01-01T05:00:00Z', '2021-01-01T04:00:00Z'], // a whole year
+    ['Australia/Lord_Howe', '2020-04-03T00:00:00Z', '2020-04-07T00:00:00Z'], // 30 minute DST
+    ['Asia/Kathmandu', '2020-06-01T00:00:00Z', '2020-06-03T00:00:00Z'],
+    ['Pacific/Apia', '2011-12-28T00:00:00Z', '2012-01-02T00:00:00Z'], // date line change
+  ])('%s %s .. %s matches per-hour lookups', (timeZone, from, to) => {
+    const start = new Date(from);
+    const end = new Date(to);
+    expect(collect(start, end, timeZone)).toEqual(oracle(start, end, timeZone));
+  });
+
+  test('fall-back day has 25 hours with 01 twice', () => {
+    const start = zonedWallTimeToInstant({ year: 2020, month: 10, day: 25 }, 'Europe/London');
+    const end = new Date(zonedWallTimeToInstant({ year: 2020, month: 10, day: 26 }, 'Europe/London').getTime() - 1);
+    const hours: number[] = [];
+    forEachHourInZone(start, end, 'Europe/London', (_, w) => hours.push(w.hour));
+    expect(hours).toHaveLength(25);
+    expect(hours.slice(0, 4)).toEqual([0, 1, 1, 2]);
+  });
+
+  test('end before start calls nothing', () => {
+    let calls = 0;
+    forEachHourInZone(new Date('2020-01-02T00:00:00Z'), new Date('2020-01-01T00:00:00Z'), 'UTC', () => calls++);
+    expect(calls).toBe(0);
   });
 });
 

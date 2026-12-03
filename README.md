@@ -93,6 +93,7 @@ npm start        # Vite dev server with the demo page (index.html)
 npm run build    # compile to dist/src (ES modules + type declarations) and generate custom-elements.json
 npm run watch    # recompile on change
 npm run lint     # ESLint (TypeScript, Lit and web component rules)
+npm run perf     # rendering benchmarks (Chromium; PERF_BROWSER=firefox or webkit for others)
 ```
 
 `dist/` and `custom-elements.json` are build output and are not committed;
