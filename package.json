@@ -1,6 +1,6 @@
 {
   "name": "tltv-timeline-element",
-  "version": "1.0.26",
+  "version": "1.1.0",
   "description": "Timeline web component",
   "type": "module",
   "main": "./dist/src/timeline-element.js",
