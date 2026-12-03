@@ -8,6 +8,8 @@ export { Resolution };
 export interface FixtureOptions {
   /** Width of the scroll container the timeline is placed in. */
   width?: number;
+  /** Extra inline CSS for the container, e.g. custom properties inherited by the timeline. */
+  containerStyle?: string;
 }
 
 /**
@@ -17,10 +19,11 @@ export interface FixtureOptions {
  */
 export async function fixture(
   props: Partial<TimelineElement>,
-  { width = 1000 }: FixtureOptions = {},
+  { width = 1000, containerStyle = '' }: FixtureOptions = {},
 ): Promise<TimelineElement> {
   addTestLabel();
   const container = document.createElement('div');
+  container.style.cssText = containerStyle;
   container.style.width = `${width}px`;
   container.style.overflowX = 'auto';
   document.body.appendChild(container);

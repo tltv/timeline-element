@@ -22,14 +22,18 @@ positions. That makes it a foundation for scheduling views such as Gantt charts
 - **Current date highlight**, weekend highlighting, 12/24 hour clock and a
   configurable first day of the week.
 - **Themeable** with CSS custom properties.
-- **No runtime dependencies besides Lit**; date and time zone handling uses the
-  native `Intl` API.
+- **No runtime dependencies besides Lit** (2.8+ or 3); date and time zone
+  handling uses the native `Intl` API.
 
 ## Installation
 
 ```sh
-npm install tltv-timeline-element
+npm install tltv-timeline-element lit
 ```
+
+[Lit](https://lit.dev) is a peer dependency: Lit 2.8+ and Lit 3 are supported, so
+the timeline shares the Lit version of your application instead of bundling its
+own copy.
 
 ## Usage
 
@@ -64,8 +68,9 @@ imported directly.
 | `twelvehourclock` | `twelveHourClock` | Show hours in 12 hour format. |
 | `currentdatevisible` | `currentDateVisible` | Highlight the current hour, day, week, month or year. |
 | `scrollcontainerid` | `scrollContainerId` | Id of the element whose horizontal scrolling the timeline follows. Defaults to the parent element. |
-| | `yearRowVisible`, `monthRowVisible` | Show or hide the year and month header rows. |
+| `yearrowvisible`, `monthrowvisible` | `yearRowVisible`, `monthRowVisible` | Show the year and month header rows (default). Hide with `yearrowvisible="false"` / `monthrowvisible="false"`. |
 | | `monthNames` | Custom month names, January first. |
+| `debug` | `debug` | Log diagnostic messages to the browser console. |
 
 ### Positioning API
 
@@ -134,11 +139,13 @@ The `resolution` attribute accepts `Hour`, `Day`, `Week`, `Month` and `Year`.
 - With `Month` resolution the month header row is not shown, and with `Year`
   resolution the year header row is not shown, as the resolution row already
   shows the same information.
-- Minimum block widths are measured from the `min-width` of the
-  `.col.w.measure` (one week), `.col.m.measure` (a 30 day month) and
-  `.col.y.measure` (a 365 day year) rules in the element's styles. When no
-  `min-width` is set, the defaults are 4px per day for week and month, and
-  1px per day for year.
+- Minimum block widths can be set with the `--timeline-col-min-width` (day and
+  hour), `--timeline-col-week-min-width` (one week),
+  `--timeline-col-month-min-width` (a 30 day month) and
+  `--timeline-col-year-min-width` (a 365 day year) CSS custom properties. The
+  width includes the block's 1px border. Defaults: the width of the text "MM"
+  for days and hours, 4px per day for weeks and months, and 1px per day for
+  years. Minimum widths are measured when the resolution is set.
 
 ## Styling
 
@@ -156,6 +163,10 @@ customized with the following CSS custom properties (defaults in parentheses):
 | `--timeline-col-weekend` (`#ccc`) | Background of weekend resolution blocks. |
 | `--timeline-col-font-size` (`10px`) | Font size of resolution blocks. |
 | `--timeline-col-current` (`#ffe082`) | Background of the current-date highlight. |
+| `--timeline-col-min-width` | Minimum width of a day or hour block. |
+| `--timeline-col-week-min-width` | Minimum width of a week block. |
+| `--timeline-col-month-min-width` | Minimum width of a 30 day month block. |
+| `--timeline-col-year-min-width` | Minimum width of a 365 day year block. |
 
 ## Background
 
