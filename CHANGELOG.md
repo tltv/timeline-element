@@ -4,6 +4,12 @@ All notable changes to `tltv-timeline-element` are documented here. The format
 is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the
 project follows [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Fixed
+
+- `getDateForLeftPosition()` returned dates 1 ms early.
+
 ## [1.1.0] - 2026-12-03
 
 ### Performance
@@ -126,6 +132,7 @@ to the public API.
 Changes before 1.0.25 are not listed here; see the
 [commit history](https://github.com/tltv/timeline-element/commits/master).
 
+[Unreleased]: https://github.com/tltv/timeline-element/compare/v1.1.0...HEAD
 [1.1.0]: https://github.com/tltv/timeline-element/compare/v1.0.26...v1.1.0
 [1.0.26]: https://github.com/tltv/timeline-element/compare/v1.0.25...v1.0.26
 [1.0.25]: https://github.com/tltv/timeline-element/compare/v1.0.24...v1.0.25

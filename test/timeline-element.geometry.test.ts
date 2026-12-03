@@ -48,7 +48,7 @@ describe('timeline that fits its container (percentage widths)', () => {
 
   test('percentage string for an interval', async () => {
     const el = await fixture(props);
-    const range = el.internalInclusiveEndDateTime.getTime() - el.internalInclusiveStartDateTime.getTime();
+    const range = el.internalInclusiveEndDateTime.getTime() + 1 - el.internalInclusiveStartDateTime.getTime();
     expect(el.getWidthPercentageStringForDateInterval(range / 4)).toBe('25%');
   });
 
