@@ -97,10 +97,11 @@ describe('range and widths', () => {
 });
 
 describe('getLeftPositionForDate / getLeftPositionForDateRange', () => {
-  test('linear in real time between the inclusive start and end', async () => {
+  test('linear in real time between the inclusive start and the exclusive end', async () => {
     const el = await fixture({ resolution: Resolution.Day, startDateTime: '2020-04-01', endDateTime: '2020-04-30', timeZone: 'UTC' });
     const width = el.getResolutionWidth();
-    const range = el.internalInclusiveEndDateTime.getTime() - el.internalInclusiveStartDateTime.getTime();
+    const range = 30 * DAY;
+    expect(el.getLeftPositionForDate(new Date('2020-05-01T00:00:00Z'))).toBeCloseTo(width, 9);
     for (const iso of ['2020-04-01T00:00:00Z', '2020-04-08T06:00:00Z', '2020-04-30T23:59:59.999Z']) {
       const t = new Date(iso).getTime() - el.internalInclusiveStartDateTime.getTime();
       expect(el.getLeftPositionForDate(new Date(iso))).toBeCloseTo((t / range) * width, 6);
@@ -157,7 +158,8 @@ describe('percentage strings for positioning date ranges', () => {
 
   test('a date range covering the whole timeline is 0% + 100%', async () => {
     const el = await fixture(props);
-    const range = el.internalInclusiveEndDateTime.getTime() - el.internalInclusiveStartDateTime.getTime();
+    const range = el.internalInclusiveEndDateTime.getTime() + 1 - el.internalInclusiveStartDateTime.getTime();
+    expect(range).toBe(30 * DAY);
     expect(el.getWidthPercentageStringForDateInterval(range)).toBe('100%');
     expect(pct(el.getWidthPercentageStringForDateInterval(range / 4))).toBe(25);
   });
@@ -330,11 +332,26 @@ describe('getDateForLeftPosition (clicks, drag and resize)', () => {
     const end = new Date('2020-04-08T00:00:00Z');
     const leftPx = el.getLeftPositionForDate(start);
     const rightPx = el.getLeftPositionForDate(end);
-    expect(Math.abs(el.getDateForLeftPosition(leftPx).getTime() - start.getTime())).toBeLessThan(1000);
-    expect(Math.abs(el.getDateForLeftPosition(rightPx).getTime() - end.getTime())).toBeLessThan(1000);
-    // Moving one day block to the right moves the dates by one day.
+    expect(el.getDateForLeftPosition(leftPx).getTime()).toBe(start.getTime());
+    expect(el.getDateForLeftPosition(rightPx).getTime()).toBe(end.getTime());
+    // Moving N day blocks to the right moves the dates by exactly N days (not 1 ms less).
     const dayPx = el.getResolutionWidth() / 30;
-    expect(el.getDateForLeftPosition(leftPx + dayPx).getTime() - start.getTime()).toBeCloseTo(DAY, -3);
+    for (let n = 1; n <= 20; n++) {
+      expect(el.getDateForLeftPosition(leftPx + n * dayPx).getTime() - start.getTime()).toBe(n * DAY);
+    }
+  });
+
+  test('the edge of every block maps exactly to the start of its day/hour', async () => {
+    const day = await fixture({ resolution: Resolution.Day, startDateTime: '2020-04-01', endDateTime: '2020-04-30', timeZone: 'Europe/Helsinki' });
+    const dayPx = day.getResolutionWidth() / 30;
+    for (let i = 0; i <= 30; i++) {
+      expect(day.getDateForLeftPosition(i * dayPx).getTime()).toBe(day.internalInclusiveStartDateTime.getTime() + i * DAY);
+    }
+    const hour = await fixture({ resolution: Resolution.Hour, startDateTime: '2020-10-24T20', endDateTime: '2020-10-25T06', timeZone: 'Europe/London' });
+    const hourPx = hour.getResolutionWidth() / 12; // 20..06 incl. the repeated 01 hour
+    for (let i = 0; i <= 12; i++) {
+      expect(hour.getDateForLeftPosition(i * hourPx).getTime()).toBe(hour.internalInclusiveStartDateTime.getTime() + i * HOUR);
+    }
   });
 
   test('overflowing timeline: px positions map to dates', async () => {

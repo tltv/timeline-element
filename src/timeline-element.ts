@@ -893,8 +893,7 @@ export class TimelineElement extends LitElement {
    * @return
    */
   public getWidthPercentageStringForDateInterval(interval: number): string {
-    const range: number = this.internalInclusiveEndDateTime.getTime() - this.internalInclusiveStartDateTime.getTime();
-    return this.getWidthPercentageStringForDateIntervalForRange(interval, range);
+    return this.getWidthPercentageStringForDateIntervalForRange(interval, this.getTimelineRange());
   }
 
   /** @see #getWidthPercentageStringForDateInterval(long) */
@@ -914,7 +913,18 @@ export class TimelineElement extends LitElement {
    * @return Left offset in pixels.
    */
   public getLeftPositionForDate(date: Date): number {
-    return this.getLeftPositionForDateRange(date, this.getResolutionWidth(), this.internalInclusiveStartDateTime, this.internalInclusiveEndDateTime);
+    return this.getLeftPositionForDateRange(date, this.getResolutionWidth(), this.internalInclusiveStartDateTime,
+      new Date(this.internalInclusiveStartDateTime.getTime() + this.getTimelineRange()));
+  }
+
+  /**
+   * Length of the timeline in milliseconds: from the inclusive start to the
+   * exclusive end (inclusive end + 1 ms). The resolution blocks fill whole
+   * days/hours, so e.g. a 30 day timeline is exactly 30 * 24h wide and the
+   * start of day N is at N/30 of the width.
+   */
+  private getTimelineRange(): number {
+    return this.internalInclusiveEndDateTime.getTime() + 1 - this.internalInclusiveStartDateTime.getTime();
   }
 
   public getLeftPositionForDateRange(date: Date, rangeWidth: number, rangeStartDate: Date, rangeEndDate: Date): number {
@@ -946,12 +956,15 @@ export class TimelineElement extends LitElement {
     if (width <= 0) {
       return null;
     }
-    let range: number = this.normalEndDate.getTime() - this.normalStartDate.getTime();
+    // Wall-clock range up to the exclusive end (see getTimelineRange()).
+    let range: number = this.normalEndDate.getTime() + 1 - this.normalStartDate.getTime();
     if (noticeDST) {
       range = this.adjustDateRangeByDST(range);
     }
     const p: number = range / width;
-    const offset: number = p * left;
+    // Round: new Date() truncates fractions, so floating point noise like
+    // 172799999.99999997 would otherwise become 1 ms early.
+    const offset: number = Math.round(p * left);
     const date: Date = new Date(this.internalInclusiveStartDateTime.getTime() + offset);
 
     if (this.debug) {
