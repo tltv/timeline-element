@@ -72,18 +72,41 @@ imported directly.
 | | `monthNames` | Custom month names, January first. |
 | `debug` | `debug` | Log diagnostic messages to the browser console. |
 
-### Positioning API
+### API
+
+The methods and read-only properties below, together with the attributes
+above, are the public API. Other members of `TimelineElement` are internal.
+The modules under `dist/src/model/` and `dist/src/util/` (e.g. `Resolution`,
+`ILocaleDataProvider`, `elementUtil`, `zonedTime`) can also be used directly.
+
+Positioning:
 
 | Method | Returns |
 | --- | --- |
 | `getLeftPositionForDate(date)` | Left offset of a date in pixels. |
-| `getLeftPositionPercentageStringForDate(date, contentWidth)` | Left offset as a CSS percentage, relative to a content area of the given width. |
+| `getLeftPositionForDateRange(date, rangeWidth, rangeStart, rangeEnd)` | Left offset in pixels within a nested date range of the given width. |
+| `getLeftPositionPercentageForDate(date, contentWidth)` | Left offset as a percentage number, relative to a content area of the given width. |
+| `getLeftPositionPercentageStringForDate(date, contentWidth)` | The same as a CSS percentage string, e.g. `"12.5%"`. |
 | `getLeftPositionPercentageStringForDateRange(date, rangeWidth, rangeStart, rangeEnd)` | Left offset as a CSS percentage within a nested date range. |
 | `getWidthPercentageStringForDateInterval(interval)` | Width of a time interval (ms) as a CSS percentage of the timeline. |
 | `getWidthPercentageStringForDateIntervalForRange(interval, range)` | Width of an interval as a CSS percentage of another range (ms). |
 | `getDateForLeftPosition(left)` | Date at a pixel offset, e.g. for click and drag handling. |
-| `getResolutionWidth()`, `isTimelineOverflowingHorizontally()` | Current timeline width and overflow state. |
+| `getDateForLeftPositionNoticeDST(left, noticeDST)` | The same, choosing whether DST changes in the range are taken into account (`getDateForLeftPosition` does so for Hour resolution). |
+| `convertRelativeLeftPosition(left, contentWidth)` | Converts a left offset relative to a content area of the given width to timeline pixels. |
+
+Layout and state:
+
+| Member | Description |
+| --- | --- |
+| `updateWidths()` | Re-calculates widths and re-renders the visible blocks, e.g. after the parent element was resized. Synchronous. |
+| `getResolutionWidth()` | Current width of the timeline in pixels. |
+| `calculateTimelineWidth()` | Width of the rendered resolution blocks in pixels. |
+| `getFirstResolutionElementWidth()` | Width of the first resolution block in pixels (may be a partial week or month). |
+| `isTimelineOverflowingHorizontally()` | Whether the timeline is wider than its parent and scrolls. |
+| `setScrollLeft(left)` | Sets the horizontal scroll position (normally followed automatically from the scroll container). |
 | `refreshCurrentDate()` | Moves the current-date highlight without rebuilding the timeline. |
+| `internalInclusiveStartDateTime`, `internalInclusiveEndDateTime` | First and last instant of the timeline (read only). |
+| `resolutionDiv` | The resolution row element; its children are the rendered blocks (read only). |
 
 ## Development
 

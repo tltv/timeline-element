@@ -134,10 +134,16 @@ export class TimelineElement extends LitElement {
   /* Inclusive end Date (hour accuracy). E.g. "2020-04-01" or "2020-04-01T00" for Hour resolution. */
   @property({ reflect: true, converter: { fromAttribute: toHourAccuracy } })
   public endDateTime: string;
-  /** Start Date of the timeline. Native Date object can be in "wrong" time zone, as it matches browser's time zone. */
+  /**
+   * First instant of the timeline: the start of `startDateTime`'s hour (Hour
+   * resolution) or day in `timeZone`. Calculated on update; read only.
+   */
   public internalInclusiveStartDateTime: Date;
-  /** End Date of the timeline. */
-  public internalInclusiveEndDateTime: Date; // internalEndDateTime may be adjusted for resolution
+  /**
+   * Last instant of the timeline: the last millisecond of `endDateTime`'s hour
+   * (Hour resolution) or day in `timeZone`. Calculated on update; read only.
+   */
+  public internalInclusiveEndDateTime: Date;
   /** Timezone for date and time formatting. Doesn't match with actual start and end Date object's time zone. */
   @property({ reflect: true}) 
   public timeZone: string = "Europe/London";
@@ -149,17 +155,17 @@ export class TimelineElement extends LitElement {
 
   // Calculated state (not reactive properties: changing them must not trigger a re-render).
   /** Minimum width of the timeline in pixels, set by updateWidths(). */
-  public minWidth: number;
+  private minWidth: number;
   /** Start of the range with the DST adjustment removed (see toNormalDate()). */
-  public normalStartDate: Date;
+  private normalStartDate: Date;
   /** End of the range with the DST adjustment removed (see toNormalDate()). */
-  public normalEndDate: Date;
+  private normalEndDate: Date;
   /** Last day of the week, 1 (Sunday) to 7 (Saturday). */
-  public lastDayOfWeek: number;
+  private lastDayOfWeek: number;
   /** Weekday of the first day of the range, 1 (Sunday) to 7 (Saturday). */
-  public firstDayOfRange: number;
+  private firstDayOfRange: number;
   /** Hour (0-23) of the first hour of the range. */
-  public firstHourOfRange: number;
+  private firstHourOfRange: number;
 
   @property({ reflect: true }) scrollContainerId: string;
 
@@ -209,9 +215,10 @@ export class TimelineElement extends LitElement {
   /* Number of rendered resolution blocks: all of them, or only enough to cover the visible area when overflowing. */
   private visibleResolutionBlockCount: number = 0;
 
-  /*
-   * resolutionDiv contains the resolution specific elements that represents a
-   * timeline's sub-parts like hour, day or week.
+  /**
+   * The resolution row. Its child elements are the rendered resolution
+   * blocks (hours, days, weeks, months or years), e.g. for measuring block
+   * widths. Rendered by the timeline; read only, don't modify its children.
    */
   @query('#resolutionDiv')
   public resolutionDiv: HTMLDivElement;
@@ -374,7 +381,7 @@ export class TimelineElement extends LitElement {
     `;
   }
 
-  render() {
+  protected render() {
     /*
      * Header block widths and the day row 'current' class are not bound here:
      * widths depend on the layout (overflow state), and both must be updatable
@@ -398,7 +405,7 @@ export class TimelineElement extends LitElement {
     return this.renderRoot.querySelectorAll<HTMLElement>(`.row.${rowClass}`);
   }
 
-  shouldUpdate(changedProperties: PropertyValues<this>) {
+  protected shouldUpdate(changedProperties: PropertyValues<this>) {
     return changedProperties.has('resolution')
         || changedProperties.has('startDateTime')
         || changedProperties.has('endDateTime')
@@ -414,7 +421,7 @@ export class TimelineElement extends LitElement {
         ;
   }
 
-  willUpdate(changedProps: PropertyValues<this>) {
+  protected willUpdate(changedProps: PropertyValues<this>) {
     if (changedProps.has('resolution')) {
       this.minResolutionWidth = -1;
     }
@@ -480,7 +487,7 @@ export class TimelineElement extends LitElement {
    *            of week etc.
    *
    */
-  updateTimeLine(resolution: Resolution, startDate: Date, endDate: Date,
+  private updateTimeLine(resolution: Resolution, startDate: Date, endDate: Date,
                 localeDataProvider: ILocaleDataProvider) {
     if (!localeDataProvider) {
       console.warn("TimelineElement requires ILocaleDataProvider. Can't complete update(...) operation.");
@@ -512,7 +519,7 @@ export class TimelineElement extends LitElement {
     }
   }
 
-  resetDateRange(startDate: Date, endDate: Date) {
+  private resetDateRange(startDate: Date, endDate: Date) {
     this.internalInclusiveStartDateTime = startDate;
     this.internalInclusiveEndDateTime = endDate;
     this.normalStartDate = this.toNormalDate(this.internalInclusiveStartDateTime);
@@ -524,7 +531,7 @@ export class TimelineElement extends LitElement {
     this.firstHourOfRange = this.firstHourOfRange || zonedStart.hour;
   }
 
-  registerScrollHandler() {
+  private registerScrollHandler() {
     if (this.scrollHandler) {
       return;
     }
@@ -546,7 +553,7 @@ export class TimelineElement extends LitElement {
     this.scrollContainer.addEventListener('scroll', this.scrollHandler);
   }
 
-  setupScrollContainer(): HTMLElement | Window {
+  private setupScrollContainer(): HTMLElement | Window {
     let scrollContainer: HTMLElement;
     if(this.scrollContainerId) {
       scrollContainer = this.getParentElement(this).querySelector<HTMLElement>('#' + this.scrollContainerId);
@@ -566,13 +573,13 @@ export class TimelineElement extends LitElement {
     return scrollContainer;
   }
 
-  clear() {
+  private clear() {
     this.yearRow = [];
     this.monthRow = [];
     this.dayRow = [];
   }
 
-  calculateResolutionMinWidth(): number {
+  private calculateResolutionMinWidth(): number {
     const resDivMeasure: HTMLDivElement = document.createElement('div');
     resDivMeasure.classList.add(TimelineElement.STYLE_ROW, TimelineElement.STYLE_RESOLUTION);
     const resBlockMeasure: HTMLDivElement = document.createElement('div');
@@ -613,17 +620,17 @@ export class TimelineElement extends LitElement {
     return width;
   }
 
-  registerHourResolutionBlock() {
+  private registerHourResolutionBlock() {
     this.blocksInRange++;
     this.resolutionBlockCount++;
   }
 
-  registerDayResolutionBlock() {
+  private registerDayResolutionBlock() {
     this.blocksInRange++;
     this.resolutionBlockCount++;
   }
 
-  registerWeekResolutionBlock(index: number, weekDay: Weekday, lastBlock: boolean, firstWeek: boolean) {
+  private registerWeekResolutionBlock(index: number, weekDay: Weekday, lastBlock: boolean, firstWeek: boolean) {
     if (index == 0 || weekDay === Weekday.First) {
       this.resolutionBlockCount++;
     }
@@ -641,7 +648,7 @@ export class TimelineElement extends LitElement {
    * Registers one day for Month or Year resolution. A new resolution block is
    * started whenever the month (or year) of the date changes.
    */
-  registerMonthOrYearResolutionBlock(year: number, month: number) {
+  private registerMonthOrYearResolutionBlock(year: number, month: number) {
     const yearResolution: boolean = this.resolution === Resolution.Year;
     // 'yyyy' for Year resolution, 'yyyy-MM' for Month resolution
     const key: string = yearResolution ? String(year) : `${year}-${pad2(month)}`;
@@ -659,27 +666,27 @@ export class TimelineElement extends LitElement {
     this.blocksInRange++;
   }
 
-  isMonthOrYearResolution(): boolean {
+  private isMonthOrYearResolution(): boolean {
     return this.resolution === Resolution.Month || this.resolution === Resolution.Year;
   }
 
   /* Year row is hidden with Year resolution as the resolution row shows years already. */
-  isYearRowVisible(): boolean {
+  private isYearRowVisible(): boolean {
     return this.yearRowVisible && this.resolution !== Resolution.Year;
   }
 
   /* Month row is hidden with Month and Year resolutions: Month resolution row shows months already,
    * and Year resolution shows a single year row. */
-  isMonthRowVisible(): boolean {
+  private isMonthRowVisible(): boolean {
     return this.monthRowVisible && !this.isMonthOrYearResolution();
   }
 
   /** Clears Daylight saving time adjustment from the given time. */
-  toNormalDate(zonedDate: Date): Date {
+  private toNormalDate(zonedDate: Date): Date {
     return DateUtil.toNormalDate(zonedDate, this.localeDataProvider.getDaylightAdjustment(zonedDate));
   }
 
-  getParentElement(node: Node): HTMLElement {
+  private getParentElement(node: Node): HTMLElement {
     const parent = node.parentNode;
     if (!parent || parent.nodeType != Node.ELEMENT_NODE) {
       return null;
@@ -694,11 +701,11 @@ export class TimelineElement extends LitElement {
     }
   }
 
-  isWeekEnd(dayCounter: number): boolean {
+  private isWeekEnd(dayCounter: number): boolean {
     return dayCounter == 1 || dayCounter == 7;
   }
 
-  getWeekday(dayCounter: number): Weekday {
+  private getWeekday(dayCounter: number): Weekday {
       if (dayCounter === this.localeDataProvider.getFirstDayOfWeek()) {
           return Weekday.First;
       }
@@ -712,7 +719,7 @@ export class TimelineElement extends LitElement {
    * Builds the data for Hour resolution: one resolution block per real hour
    * (23 or 25 on DST switch days), and the year, month and day header rows.
    */
-  prepareTimelineForHourResolution(startDate: Date, endDate: Date) {
+  private prepareTimelineForHourResolution(startDate: Date, endDate: Date) {
     this.resetBlockCounts();
     const yearRowVisible: boolean = this.isYearRowVisible();
     const monthRowVisible: boolean = this.isMonthRowVisible();
@@ -735,7 +742,7 @@ export class TimelineElement extends LitElement {
    * header rows. Uses calendar arithmetic; only dates the zone skipped
    * entirely (e.g. a date line change) need a time zone lookup.
    */
-  prepareTimelineForDayOrWeekResolution(startDate: Date, endDate: Date) {
+  private prepareTimelineForDayOrWeekResolution(startDate: Date, endDate: Date) {
     this.resetBlockCounts();
     const timeZone: string = this.localeDataProvider.getTimeZone();
     const start = getZonedFields(startDate, timeZone);
@@ -789,7 +796,7 @@ export class TimelineElement extends LitElement {
     this.resBlockKeys = [];
   }
 
-  isDayRowVisible(): boolean {
+  private isDayRowVisible(): boolean {
     return this.resolution === Resolution.Hour;
   }
 
@@ -972,7 +979,7 @@ export class TimelineElement extends LitElement {
       return timelineLeft;
   }
 
-  adjustDateRangeByDST(range: number): number {
+  private adjustDateRangeByDST(range: number): number {
     /*
      * Notice extra block(s) or missing block(s) in range when start time is
      * in DST and end time is not, or vice versa.
@@ -1007,11 +1014,11 @@ export class TimelineElement extends LitElement {
   }
   
   /**
-   * Re-calculates required widths for this widget.
-   * <p>
-   * Re-creates and fills the visible part of the resolution element.
+   * Re-calculates widths and re-renders the visible resolution blocks for the
+   * current size of the parent element. Call it after the parent is resized.
+   * Synchronous: block widths can be measured right after it returns.
    */
-  updateWidths() {
+  public updateWidths() {
       if (this.resolutionDiv == null) {
           this.log("TimelineElement is not ready for updateWidths() call. Call update(...) instead.");
           return;
@@ -1087,27 +1094,26 @@ export class TimelineElement extends LitElement {
    * @param minWidth
    *            Minimum width in pixels.
    */
-  setMinWidth(minWidth: number) {
+  private setMinWidth(minWidth: number) {
       this.minWidth = minWidth;
       this.style.minWidth = this.minWidth + "px";
       this.resolutionDiv.style.minWidth = this.minWidth + "px";
   }
 
   /**
-   * Returns true if the timeline is overflowing the parent's width. This
-   * works only when this widget is attached to some parent.
-   *
-   * @return True when timeline width is more than the parent's width (@see
-   *         {@link Element#getClientWidth()}).
+   * Returns true when the timeline is wider than its parent element, i.e. the
+   * blocks have their minimum widths and the timeline scrolls horizontally.
+   * False when the timeline stretches to fill its parent. Updated by
+   * updateWidths().
    */
-  isTimelineOverflowingHorizontally(): boolean {
+  public isTimelineOverflowingHorizontally(): boolean {
     return this.timelineOverflowingHorizontally;
   }
 
   /**
   * Update horizontal overflow state.
   */
-  updateTimelineOverflowingHorizontally() {
+  private updateTimelineOverflowingHorizontally() {
     this.timelineOverflowingHorizontally = (ElementUtil.getWidth(this.resolutionDiv) > ElementUtil.getWidth(this.getParentElement(this)));
   }
 
@@ -1116,7 +1122,7 @@ export class TimelineElement extends LitElement {
    * enough blocks to cover the visible area are rendered; their content
    * changes on scroll.
    */
-  calculateVisibleResolutionBlockCount(): number {
+  private calculateVisibleResolutionBlockCount(): number {
     let blocks: number = this.resolutionBlockCount;
     // Month and Year resolutions have variable width blocks and only a few of
     // them even for long ranges, so all of them are created.
@@ -1135,7 +1141,7 @@ export class TimelineElement extends LitElement {
     return blocks;
   }
 
-  calculateMinimumResolutionBlockWidth(): number {
+  private calculateMinimumResolutionBlockWidth(): number {
     if (this.resolution === Resolution.Week) {
       return DateTimeConstants.DAYS_IN_WEEK * this.minResolutionWidth;
     } else if (this.resolution === Resolution.Month) {
@@ -1163,7 +1169,7 @@ export class TimelineElement extends LitElement {
    * resolution blocks for the current scroll position and renders them into
    * #resolutionDiv synchronously, so they can be measured right after.
    */
-  fillVisibleTimeline() {
+  private fillVisibleTimeline() {
     if (!this.resolutionDiv || !this.localeDataProvider || !this.internalInclusiveStartDateTime) {
       return;
     }
@@ -1189,7 +1195,7 @@ export class TimelineElement extends LitElement {
       style=${b.width ? `width: ${b.width}` : nothing}>${b.caption}</div>`)}`, this.resolutionDiv);
   }
 
-  showResolutionBlocksOnView(blocks: ResolutionBlock[]) {
+  private showResolutionBlocksOnView(blocks: ResolutionBlock[]) {
     const positionLeftSnapshot: number = this.positionLeft;
     let datePos: number = positionLeftSnapshot;
     this.firstWeekBlockHidden = false;
@@ -1217,7 +1223,7 @@ export class TimelineElement extends LitElement {
     this.log(`TimelineElement Updated visible timeline elements for horizontal scroll position ${left} (plus ${datePos-left} to center-of-first-block)`);
   }
 
-  showAllResolutionBlocks(blocks: ResolutionBlock[]) {
+  private showAllResolutionBlocks(blocks: ResolutionBlock[]) {
     this.style.setProperty("--timeline-col-position", "relative");
     this.style.setProperty("--timeline-col-left", "0px");
     this.fillTimelineForResolution(blocks, this.internalInclusiveStartDateTime, this.internalInclusiveEndDateTime);
@@ -1236,7 +1242,7 @@ export class TimelineElement extends LitElement {
     this.fillVisibleTimeline();
   }
 
-  updateCurrentDayString() {
+  private updateCurrentDayString() {
     this.currentDayString = (this.currentDateVisible && this.localeDataProvider)
       ? this.localeDataProvider.formatDate(new Date(), TimelineElement.CURRENT_DAY_FORMAT)
       : null;
@@ -1245,14 +1251,14 @@ export class TimelineElement extends LitElement {
       : null;
   }
 
-  isCurrentHour(date: Date): boolean {
+  private isCurrentHour(date: Date): boolean {
     // Compare the hour bucket in the configured time zone, so the result does
     // not depend on where inside the hour the given date falls.
     return this.currentHourString != null && date != null
       && this.localeDataProvider.formatDate(date, TimelineElement.CURRENT_HOUR_FORMAT) === this.currentHourString;
   }
 
-  setCurrentStyle(element: HTMLElement, current: boolean) {
+  private setCurrentStyle(element: HTMLElement, current: boolean) {
     if (current) {
       element.classList.add(TimelineElement.STYLE_CURRENT);
     } else {
@@ -1260,7 +1266,7 @@ export class TimelineElement extends LitElement {
     }
   }
 
-  updateDayRowCurrentStyles() {
+  private updateDayRowCurrentStyles() {
     if (!this.isDayRowVisible()) {
       return;
     }
@@ -1275,7 +1281,7 @@ export class TimelineElement extends LitElement {
     this.dayRowCurrentDayApplied = this.currentDayString;
   }
 
-  fillTimelineForResolution(blocks: ResolutionBlock[], startDate: Date, endDate: Date) {
+  private fillTimelineForResolution(blocks: ResolutionBlock[], startDate: Date, endDate: Date) {
     this.updateCurrentDayString();
     this.updateDayRowCurrentStyles();
     if (this.isMonthOrYearResolution()) {
@@ -1292,15 +1298,15 @@ export class TimelineElement extends LitElement {
     this.log("TimelineElement Filled new data and styles to visible timeline elements");
   }
 
-  isFirstResBlockShort(): boolean {
+  private isFirstResBlockShort(): boolean {
     return this.firstResBlockCount > 0 && ((this.resolution === Resolution.Week && this.firstResBlockCount < DateTimeConstants.DAYS_IN_WEEK));
   }
 
-  isLastResBlockShort(): boolean {
+  private isLastResBlockShort(): boolean {
     return this.lastResBlockCount > 0 && ((this.resolution === Resolution.Week && this.lastResBlockCount < DateTimeConstants.DAYS_IN_WEEK));
   }
 
-  getScrollOverflowForResolutionBlock(positionLeftSnapshot: number, left: number, firstResBlockShort: boolean): number {
+  private getScrollOverflowForResolutionBlock(positionLeftSnapshot: number, left: number, firstResBlockShort: boolean): number {
     let overflow: number;
     if (firstResBlockShort && left <= this.getFirstResolutionElementWidth()) {
       overflow = this.getScrollOverflowForShortFirstResolutionBlock(positionLeftSnapshot);
@@ -1310,7 +1316,7 @@ export class TimelineElement extends LitElement {
     return overflow;
   }
 
-  getScrollOverflowForRegularResoultionBlock(positionLeftSnapshot: number, firstResBlockShort: boolean): number {
+  private getScrollOverflowForRegularResoultionBlock(positionLeftSnapshot: number, firstResBlockShort: boolean): number {
     let overflow: number;
     const firstBlockWidth: number = this.getFirstResolutionElementWidth();
     const positionLeft: number = (positionLeftSnapshot - (firstResBlockShort ? firstBlockWidth : 0));
@@ -1322,7 +1328,7 @@ export class TimelineElement extends LitElement {
     return overflow;
   }
 
-  getScrollOverflowForShortFirstResolutionBlock(positionLeftSnapshot: number): number {
+  private getScrollOverflowForShortFirstResolutionBlock(positionLeftSnapshot: number): number {
     let overflow;
     // need to notice a short resolution block due to timeline's
     // start date which is in middle of a week.
@@ -1334,11 +1340,10 @@ export class TimelineElement extends LitElement {
   }
 
   /**
-   * Returns a width of the first resolution block.
-   *
-   * @return
+   * Width in pixels of the first resolution block of the timeline (which can
+   * be shorter than the others, e.g. a partial first week or month).
    */
-  getFirstResolutionElementWidth(): number {
+  public getFirstResolutionElementWidth(): number {
     if (this.isMonthOrYearResolution()) {
       if (this.isTimelineOverflowingHorizontally()) {
         return this.firstResBlockCount * this.minResolutionWidth;
@@ -1361,11 +1366,11 @@ export class TimelineElement extends LitElement {
     }
   }
 
-  getFirstResolutionElement(): HTMLElement {
+  private getFirstResolutionElement(): HTMLElement {
     return <HTMLElement>this.resolutionDiv?.firstElementChild ?? null;
   }
 
-  getLastResolutionElement(): HTMLElement {
+  private getLastResolutionElement(): HTMLElement {
     return <HTMLElement>this.resolutionDiv?.lastElementChild ?? null;
   }
 
@@ -1373,7 +1378,7 @@ export class TimelineElement extends LitElement {
  * Calculates either day or hour resolution block width depending on the
  * current resolution.
  */
-  calculateDayOrHourResolutionBlockWidthPx(blockCount: number): number {
+  private calculateDayOrHourResolutionBlockWidthPx(blockCount: number): number {
     let dayOrHourWidthPx: number = Math.round(this.resolutionDiv.clientWidth / blockCount);
     while ((blockCount * dayOrHourWidthPx) < this.resolutionDiv.clientWidth) {
       dayOrHourWidthPx++;
@@ -1385,7 +1390,7 @@ export class TimelineElement extends LitElement {
  * Calculates the actual width of one resolution block element. For example:
  * week resolution will return 7 * dayOrHourBlockWidthPx.
  */
-  calculateActualResolutionBlockWidthPx(dayOrHourBlockWidthPx: number): number {
+  private calculateActualResolutionBlockWidthPx(dayOrHourBlockWidthPx: number): number {
     if (this.resolution === Resolution.Week) {
       return DateTimeConstants.DAYS_IN_WEEK * dayOrHourBlockWidthPx;
     } else if (this.resolution === Resolution.Month) {
@@ -1402,7 +1407,7 @@ export class TimelineElement extends LitElement {
  * Adjust left position for optimal position to detect accurate date with
  * the current resolution.
  */
-  adjustLeftPositionForDateDetection(left: number): number {
+  private adjustLeftPositionForDateDetection(left: number): number {
     let datePos: number;
     if (this.resolution === Resolution.Week) {
       // detect date from the center of the first day block inside the
@@ -1420,7 +1425,7 @@ export class TimelineElement extends LitElement {
    * host: one value for regular blocks, and separate values for a short first
    * and last week.
    */
-  updateResolutionBlockWidths() {
+  private updateResolutionBlockWidths() {
     const center: string = this.getWidthStyleValue();
     let first: string = center;
     let last: string = center;
@@ -1436,19 +1441,19 @@ export class TimelineElement extends LitElement {
   }
 
   /* CSS width of a block that is `multiplier` days (or hours) long. */
-  getWidth(multiplier: number): string {
+  private getWidth(multiplier: number): string {
     if (this.isTimelineOverflowingHorizontally()) {
       return (multiplier * this.minResolutionWidth) + "px";
     }
     return (multiplier * this.dayWidthPercentage) + "%";
   }
 
-  setWidth(element: HTMLElement, multiplier: number) {
+  private setWidth(element: HTMLElement, multiplier: number) {
     element.style.width = this.getWidth(multiplier);
   }
 
   /* CSS width of a regular (full) resolution block. */
-  getWidthStyleValue(): string {
+  private getWidthStyleValue(): string {
     if (this.isTimelineOverflowingHorizontally()) {
       return this.resBlockMinWidthPx + "px";
     }
@@ -1459,7 +1464,7 @@ export class TimelineElement extends LitElement {
    * Fills captions and styles for all Month/Year resolution blocks. Uses block
    * data collected in prepareTimelineForDayOrWeekResolution().
    */
-  fillTimelineForMonthOrYearResolution(blocks: ResolutionBlock[]) {
+  private fillTimelineForMonthOrYearResolution(blocks: ResolutionBlock[]) {
     // currentDayString is 'yyyy-MM-dd'; take 'yyyy-MM' or 'yyyy' part of it.
     let currentKey: string = null;
     if (this.currentDayString != null) {
@@ -1481,7 +1486,7 @@ export class TimelineElement extends LitElement {
   }
 
   /* Fills one block per real hour from startDate to endDate. */
-  fillTimelineForHourResolution(blocks: ResolutionBlock[], startDate: Date, endDate: Date) {
+  private fillTimelineForHourResolution(blocks: ResolutionBlock[], startDate: Date, endDate: Date) {
     let even: boolean = this.isEvenHour(startDate);
     const pattern: string = this.localeDataProvider.isTwelveHourClock() ? "h" : "HH";
     let index: number = 0;
@@ -1516,7 +1521,7 @@ export class TimelineElement extends LitElement {
    * first visible week may start mid-week) for the calendar days from
    * startDate to endDate in the timeline's zone.
    */
-  fillTimelineForDayOrWeekResolution(blocks: ResolutionBlock[], startDate: Date, endDate: Date) {
+  private fillTimelineForDayOrWeekResolution(blocks: ResolutionBlock[], startDate: Date, endDate: Date) {
     const timeZone: string = this.localeDataProvider.getTimeZone();
     const start = getZonedFields(startDate, timeZone);
     const end = getZonedFields(endDate, timeZone);
@@ -1628,11 +1633,11 @@ export class TimelineElement extends LitElement {
     return this.firstDayOfRange;
   }
 
-  logIndexOutOfBounds(indexName: string, index: number, childCount: number) {
+  private logIndexOutOfBounds(indexName: string, index: number, childCount: number) {
     this.log(`${indexName} index ${index} out of bounds with childCount ${childCount}. Can't fill content.`);
   }
 
-  isValidChildIndex(index: number, childCount: number): boolean {
+  private isValidChildIndex(index: number, childCount: number): boolean {
     return (index >= 0) && (index < childCount);
   }
 }
