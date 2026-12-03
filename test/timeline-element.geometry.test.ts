@@ -93,6 +93,20 @@ describe('timeline that overflows its container (virtualized blocks)', () => {
     expect(el.style.getPropertyValue('--timeline-col-left')).toBe(`${100 * i.minResolutionWidth}px`);
   });
 
+  test('rapid setScrollLeft() calls are throttled into one refill at the latest position', async () => {
+    const el = await fixture(props, { width: 300 });
+    const i = internals(el);
+    const fill = vi.spyOn(el as unknown as { fillVisibleTimeline(): void }, 'fillVisibleTimeline');
+    for (let day = 1; day <= 100; day++) {
+      el.setScrollLeft(day * i.minResolutionWidth);
+    }
+    await vi.waitFor(() => {
+      expect(resolutionBlocks(el)[0].textContent).toBe('10'); // day 101 = 2020-04-10
+    });
+    expect(fill).toHaveBeenCalledTimes(1);
+    fill.mockRestore();
+  });
+
   test('scrolling the parent container is wired to setScrollLeft()', async () => {
     const el = await fixture(props, { width: 300 });
     const i = internals(el);
