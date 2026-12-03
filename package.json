@@ -24,9 +24,6 @@
   "sideEffects": [
     "./dist/src/timeline-element.js"
   ],
-  "dependencies": {
-    "lit": "^2.8.0"
-  },
   "devDependencies": {
     "@custom-elements-manifest/analyzer": "^0.11.0",
     "@eslint/js": "^10.0.1",
@@ -36,6 +33,7 @@
     "eslint-plugin-lit": "^2.3.1",
     "eslint-plugin-wc": "^3.1.0",
     "globals": "^17.15.0",
+    "lit": "^3.3.3",
     "playwright": "^1.65.2",
     "typescript": "^5.9.3",
     "typescript-eslint": "^8.74.0",
@@ -62,5 +60,8 @@
     "url": "https://github.com/tltv/timeline-element.git"
   },
   "author": "tltv",
-  "license": "MIT"
+  "license": "MIT",
+  "peerDependencies": {
+    "lit": "^2.8.0 || ^3.0.0"
+  }
 }

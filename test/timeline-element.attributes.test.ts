@@ -1,6 +1,6 @@
-import { describe, expect, test } from 'vitest';
+import { describe, expect, test, vi } from 'vitest';
 import type { TimelineElement } from '../src/timeline-element';
-import { Resolution, addTestLabel, captions, resolutionBlocks, rowBlocks, slowMo } from './fixture';
+import { Resolution, addTestLabel, captions, internals, resolutionBlocks, rowBlocks, slowMo } from './fixture';
 
 async function fromHtml(markup: string, width = 1000): Promise<TimelineElement> {
   addTestLabel();
@@ -8,7 +8,7 @@ async function fromHtml(markup: string, width = 1000): Promise<TimelineElement> 
   container.style.width = `${width}px`;
   container.innerHTML = markup;
   document.body.appendChild(container);
-  const el = container.querySelector('timeline-element') as TimelineElement;
+  const el = container.querySelector('timeline-element'); // typed via HTMLElementTagNameMap
   await el.updateComplete;
   await slowMo();
   return el;
@@ -57,6 +57,42 @@ describe('attributes', () => {
     expect(el.twelveHourClock).toBe(true);
     expect(el.currentDateVisible).toBe(true);
   });
+
+  test('firstdayofweek attribute is a number', async () => {
+    // Monday-start weeks: Apr 1-5 | 6-12 | 13-19 | 20-26 | 27-30
+    const el = await fromHtml('<timeline-element resolution="Week" startdatetime="2020-04-01" enddatetime="2020-04-30" timezone="UTC" firstdayofweek="2"></timeline-element>');
+    expect(el.firstDayOfWeek).toBe(2);
+    expect(internals(el).firstResBlockCount).toBe(5);
+    expect(internals(el).lastResBlockCount).toBe(4);
+    expect(el.getAttribute('firstdayofweek')).toBe('2');
+  });
+});
+
+describe('debug logging', () => {
+  const markup = '<timeline-element resolution="Day" startdatetime="2020-04-01" enddatetime="2020-04-10" timezone="UTC"></timeline-element>';
+
+  test('is off by default', async () => {
+    const log = vi.spyOn(console, 'log');
+    try {
+      const el = await fromHtml(markup);
+      el.getDateForLeftPosition(10);
+      expect(el.debug).toBe(false);
+      expect(log).not.toHaveBeenCalled();
+    } finally {
+      log.mockRestore();
+    }
+  });
+
+  test('debug attribute turns diagnostic logging on', async () => {
+    const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+    try {
+      const el = await fromHtml(markup.replace('<timeline-element', '<timeline-element debug'));
+      expect(el.debug).toBe(true);
+      expect(log).toHaveBeenCalledWith(expect.stringContaining('TimelineElement'));
+    } finally {
+      log.mockRestore();
+    }
+  });
 });
 
 describe('header row visibility', () => {
@@ -76,6 +112,27 @@ describe('header row visibility', () => {
     await el.updateComplete;
     expect(rowBlocks(el, 'month')).toHaveLength(0);
     expect(rowBlocks(el, 'year')).toHaveLength(1);
+  });
+
+  test.each([
+    ['yearrowvisible="false"', 0, 2],
+    ['monthrowvisible="false"', 1, 0],
+    ['yearrowvisible="false" monthrowvisible="false"', 0, 0],
+    ['yearrowvisible="true" monthrowvisible="true"', 1, 2],
+    ['yearrowvisible monthrowvisible', 1, 2], // present without a value: visible
+  ])('attributes %s', async (attributes, years, months) => {
+    const el = await fromHtml(markup.replace('<timeline-element', `<timeline-element ${attributes}`));
+    expect(rowBlocks(el, 'year')).toHaveLength(years);
+    expect(rowBlocks(el, 'month')).toHaveLength(months);
+  });
+
+  test('removing the attribute shows the row again', async () => {
+    const el = await fromHtml(markup.replace('<timeline-element', '<timeline-element monthrowvisible="false"'));
+    expect(el.monthRowVisible).toBe(false);
+    el.removeAttribute('monthrowvisible');
+    await el.updateComplete;
+    expect(el.monthRowVisible).toBe(true);
+    expect(rowBlocks(el, 'month')).toHaveLength(2);
   });
 
   test('custom monthNames are used for captions', async () => {

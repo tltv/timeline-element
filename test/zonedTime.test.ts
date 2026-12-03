@@ -170,8 +170,21 @@ describe('isoWeekOfYear', () => {
     expect(isoWeekOfYear(year, month, day)).toBe(week);
   });
 
+  // The subset of Temporal.PlainDate used here (TypeScript has no Temporal types yet).
+  interface PlainDate {
+    year: number;
+    month: number;
+    day: number;
+    weekOfYear: number;
+    add(duration: { days: number }): PlainDate;
+    toString(): string;
+  }
+  interface TemporalApi {
+    PlainDate: { from(value: string): PlainDate; compare(a: PlainDate, b: PlainDate): number };
+  }
+
   test('matches Temporal.PlainDate#weekOfYear for every day 1990-2040', (ctx) => {
-    const Temporal = (globalThis as any).Temporal;
+    const Temporal = (globalThis as { Temporal?: TemporalApi }).Temporal;
     if (!Temporal) {
       ctx.skip(); // oracle not available in this browser
     }

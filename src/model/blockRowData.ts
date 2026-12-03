@@ -1,21 +1,21 @@
 export class BlockRowData {
 
-  blocks: Map<string, any> = new Map();
+  blocks: Map<string, HTMLElement> = new Map();
   blockLength: Map<string, number> = new Map();
 
   size(): number {
       return this.blocks.size;
   }
 
-  getBlock(key: string): any {
+  getBlock(key: string): HTMLElement {
       return this.blocks.get(key);
   }
 
-  getBlockEntries(): IterableIterator<[string, any]> {
+  getBlockEntries(): IterableIterator<[string, HTMLElement]> {
       return this.blocks.entries();
   }
 
-  setBlock(key: string, element: any) {
+  setBlock(key: string, element: HTMLElement) {
       this.blocks.set(key, element);
   }
 

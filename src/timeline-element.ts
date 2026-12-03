@@ -1,4 +1,4 @@
-import { LitElement, html, css, nothing } from 'lit';
+import { LitElement, html, css, nothing, PropertyValues } from 'lit';
 import { customElement, property, query } from 'lit/decorators.js';
 import { Resolution } from './model/Resolution.js';
 import { Weekday } from './model/Weekday.js';
@@ -11,6 +11,16 @@ import { DateTimeConstants } from './util/dateTimeUtil.js';
 import * as ElementUtil from './util/elementUtil.js';
 import { addDaysInZone, getZonedFields, isoWeekOfYear, parseWallTime, zonedWallTimeToInstant } from './util/zonedTime.js';
 import { DefaultLocaleDataProvider } from './model/DefaultLocaleDataProvider.js';
+
+/* Attribute converter: truncates a date-time to hour accuracy ("yyyy-MM-ddTHH"). */
+function toHourAccuracy(value: string | null): string | null {
+  return (value && value.length > 13) ? value.substring(0, 13) : value;
+}
+
+/* Attribute converter for default-true flags: only the value "false" turns them off. */
+function visibleUnlessFalse(value: string | null): boolean {
+  return value !== 'false';
+}
 
 /**
  * Scalable, time zone aware timeline header. Renders a date range as year,
@@ -38,6 +48,10 @@ import { DefaultLocaleDataProvider } from './model/DefaultLocaleDataProvider.js'
  * @cssprop [--timeline-col-weekend=#ccc] - Background of weekend resolution blocks.
  * @cssprop [--timeline-col-font-size=10px] - Font size of resolution blocks.
  * @cssprop [--timeline-col-current=#ffe082] - Background of the current-date highlight.
+ * @cssprop --timeline-col-min-width - Minimum width of a day or hour block. Default: width of the text "MM".
+ * @cssprop --timeline-col-week-min-width - Minimum width of a week block. Default: 4px per day.
+ * @cssprop --timeline-col-month-min-width - Minimum width of a 30 day month block. Default: 4px per day.
+ * @cssprop --timeline-col-year-min-width - Minimum width of a 365 day year block. Default: 1px per day.
  */
 @customElement('timeline-element')
 export class TimelineElement extends LitElement {
@@ -72,37 +86,20 @@ export class TimelineElement extends LitElement {
   private static readonly AVERAGE_DAYS_IN_MONTH: number = 30;
   private static readonly AVERAGE_DAYS_IN_YEAR: number = 365;
 
-  @property({ 
+  @property({
     reflect: true,
     converter: {
-      fromAttribute: (value: string, type) => { 
-        return <any>Resolution[<any>value];
-      },
-      toAttribute: (value: Resolution, type) => { 
-        return <any>Resolution[value];
-      }
+      // Attribute holds the enum name, e.g. "Week".
+      fromAttribute: (value: string | null): Resolution => Resolution[value as keyof typeof Resolution],
+      toAttribute: (value: Resolution): string => Resolution[value],
     }
-  }) 
+  })
   public resolution: Resolution = Resolution.Day;
   /* Inclusive start Date (hour accuracy). E.g. "2020-04-01" or "2020-04-01T00" for Hour resolution.*/
-  @property({ 
-    reflect: true,
-    converter: {
-      fromAttribute: (value: string, type) => { 
-        return (value) ? (value.length > 13) ? value.substring(0, 13) : value : value;
-      },
-    } 
-  })
+  @property({ reflect: true, converter: { fromAttribute: toHourAccuracy } })
   public startDateTime: string;
   /* Inclusive end Date (hour accuracy). E.g. "2020-04-01" or "2020-04-01T00" for Hour resolution. */
-  @property({ 
-    reflect: true, 
-    converter: {
-      fromAttribute: (value: string, type) => { 
-        return (value) ? (value.length > 13) ? value.substring(0, 13) : value : value;
-      },
-    } 
-  }) 
+  @property({ reflect: true, converter: { fromAttribute: toHourAccuracy } })
   public endDateTime: string;
   /** Start Date of the timeline. Native Date object can be in "wrong" time zone, as it matches browser's time zone. */
   public internalInclusiveStartDateTime: Date;
@@ -113,7 +110,8 @@ export class TimelineElement extends LitElement {
   public timeZone: string = "Europe/London";
   @property({ reflect: true}) 
   public locale: string = "en-US";
-  @property({ reflect: true}) firstDayOfWeek: number = 1; // sunday;
+  /** First day of the week, 1 (Sunday) to 7 (Saturday). */
+  @property({ reflect: true, type: Number }) firstDayOfWeek: number = 1;
   @property({ reflect: true, type: Boolean }) twelveHourClock: boolean = false;
 
   @property() minWidth: number;
@@ -127,14 +125,19 @@ export class TimelineElement extends LitElement {
   @property() firstHourOfRange: number;
   @property({ reflect: true }) scrollContainerId: string;
 
-  @property() monthRowVisible: boolean = true;
-  @property() yearRowVisible: boolean = true;
+  /** Show the month header row. Visible by default; hide with `monthrowvisible="false"`. */
+  @property({ converter: { fromAttribute: visibleUnlessFalse } }) monthRowVisible: boolean = true;
+  /** Show the year header row. Visible by default; hide with `yearrowvisible="false"`. */
+  @property({ converter: { fromAttribute: visibleUnlessFalse } }) yearRowVisible: boolean = true;
 
   @property() monthNames: string[];
   @property() weekdayNames: string[];
 
   /* When true, the resolution block (and the day row block) covering the current date/time is highlighted with 'current' style. */
   @property({ reflect: true, type: Boolean }) currentDateVisible: boolean = false;
+
+  /** Log diagnostic messages to the browser console. */
+  @property({ type: Boolean }) debug: boolean = false;
 
   private localeDataProvider: ILocaleDataProvider;
   /* Current day formatted as 'yyyy-MM-dd' in the timeline's time zone. Refreshed before each fill. */
@@ -204,13 +207,13 @@ export class TimelineElement extends LitElement {
 
   private ie: boolean = false; // deprecated property
 
-  private lazyResolutionPaint: any;
+  private lazyResolutionPaint: ReturnType<typeof setTimeout>;
 
   /* directlyInsideScrollContainer: 
       true: timeline element is a child element inside a container with scroll bar. 
       false: timeline.style.left is adjusted by scrollHandler. */
   private directlyInsideScrollContainer: boolean = true;
-  private scrollHandler: any;
+  private scrollHandler: () => void;
   private scrollContainer: HTMLElement | Window;
   private previousContainerScrollLeft: number = 0;
   private previousContainerScrollTop: number = 0;
@@ -235,116 +238,110 @@ export class TimelineElement extends LitElement {
         display: block;
         overflow: hidden;
         position: relative;
-        
-        --no-user-select: {
-					-webkit-user-select: none;
-					-khtml-user-select: none;
-					-moz-user-select: none;
-					-ms-user-select: none;
-          user-select: none;
-        }
       }
       :host([hidden]) {
         display: none;
       }
-      
+
       .year,
-			.month,
-			.day {
-				padding-left: 2px;
-				text-overflow: ellipsis;
-				white-space: nowrap;
-		   	border-right: 1px solid #A9A9A9;
-		    box-sizing: border-box;
-		    -moz-box-sizing: border-box;
-		    -webkit-box-sizing: border-box;
-			}
-			.year.spacer,
-			.month.spacer,
-			.day.spacer {
-				padding-left: 0px;
-			}
+      .month,
+      .day {
+        padding-left: 2px;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        border-right: 1px solid #A9A9A9;
+        box-sizing: border-box;
+      }
+      .year.spacer,
+      .month.spacer,
+      .day.spacer {
+        padding-left: 0px;
+      }
 
-			.month:nth-of-type(even),
-			.day:nth-of-type(even) {
-			    background-color: var(--timeline-row-even-background, #ddd);
-			}
-			.col.even {
-			    background-color: var(--timeline-col-even-background-color, #ccc);
-			}
+      .month:nth-of-type(even),
+      .day:nth-of-type(even) {
+        background-color: var(--timeline-row-even-background, #ddd);
+      }
+      .col.even {
+        background-color: var(--timeline-col-even-background-color, #ccc);
+      }
 
-			.col {
+      .col {
         position: var(--timeline-col-position);
-				left: var(--timeline-col-left);
-				height: 100%;
-				float: left;
-				overflow: hidden;
-				border-right: 1px solid #A9A9A9;
-				background-color: var(--timeline-col-background-color, #ddd);
-				font-size: var(--timeline-col-font-size, 10px);
-				text-align: center;
-				box-sizing: border-box;
-				-moz-box-sizing: border-box;
-				-webkit-box-sizing: border-box;
-				-webkit-touch-callout: none;
-				@apply --no-user-select;
-			}
+        left: var(--timeline-col-left);
+        height: 100%;
+        float: left;
+        overflow: hidden;
+        border-right: 1px solid #A9A9A9;
+        background-color: var(--timeline-col-background-color, #ddd);
+        font-size: var(--timeline-col-font-size, 10px);
+        text-align: center;
+        box-sizing: border-box;
+        -webkit-touch-callout: none;
+        -webkit-user-select: none;
+        user-select: none;
+      }
 
       .c-col {
-				width: var(--timeline-col-center-width);
-			}
-
-			.f-col {
-				width: var(--timeline-col-first-width);
-			}
-
-			.l-col {
-				width: var(--timeline-col-last-width);
+        width: var(--timeline-col-center-width);
       }
-      
-			.col.w,
-			.col.m,
-			.col.y {
-				text-align: left;
-			}
 
-			.col.weekend {
-				background-color: var(--timeline-col-weekend, #ccc);
-			}
+      .f-col {
+        width: var(--timeline-col-first-width);
+      }
 
-			.col.current,
-			.day.current {
-				background-color: var(--timeline-col-current, #ffe082);
-			}
+      .l-col {
+        width: var(--timeline-col-last-width);
+      }
 
-			.col.measure {
-			    // Change min-width to adjust grid's cell width with day and hour-resolution.
-				//min-width: 40px;
-			}
-			.col.w.measure {
-				// Change min-width to adjust grid's cell width with week-resolution.
-				//min-width: 70px;
-			}
-			.col.m.measure {
-				// Change min-width to adjust grid's cell width with month-resolution (width of a 30 day month).
-				//min-width: 120px;
-			}
-			.col.y.measure {
-				// Change min-width to adjust grid's cell width with year-resolution (width of a 365 day year).
-				//min-width: 365px;
-			}
+      .col.w,
+      .col.m,
+      .col.y {
+        text-align: left;
+      }
 
-			.row {
-				width: 100%;
-				float: left;
-				overflow: hidden;
-				height: var(--timeline-row-height, 15px);
-				font-size: var(--timeline-row-font-size, 10px);
-				background-color: var(--timeline-row-background, #d0d0d0);
-				-ms-flex-pack: justify;
-				-webkit-touch-callout: none;
-				@apply --no-user-select;
-			}
+      .col.weekend {
+        background-color: var(--timeline-col-weekend, #ccc);
+      }
+
+      .col.current,
+      .day.current {
+        background-color: var(--timeline-col-current, #ffe082);
+      }
+
+      /*
+       * Minimum block widths are measured from these hidden elements (see
+       * calculateResolutionMinWidth()). An unset custom property leaves
+       * min-width unset, so the defaults apply.
+       */
+      .col.measure {
+        /* Day and hour block. */
+        min-width: var(--timeline-col-min-width);
+      }
+      .col.w.measure {
+        /* One week block. */
+        min-width: var(--timeline-col-week-min-width);
+      }
+      .col.m.measure {
+        /* A 30 day month block. */
+        min-width: var(--timeline-col-month-min-width);
+      }
+      .col.y.measure {
+        /* A 365 day year block. */
+        min-width: var(--timeline-col-year-min-width);
+      }
+
+      .row {
+        width: 100%;
+        float: left;
+        overflow: hidden;
+        height: var(--timeline-row-height, 15px);
+        font-size: var(--timeline-row-font-size, 10px);
+        background-color: var(--timeline-row-background, #d0d0d0);
+        -webkit-touch-callout: none;
+        -webkit-user-select: none;
+        user-select: none;
+      }
     `;
   }
 
@@ -371,13 +368,13 @@ export class TimelineElement extends LitElement {
   }
 
   dayBlocks() {
-    if (this.isDayRowVisible) {
+    if (this.isDayRowVisible()) {
       return this.timelineBlocks(this.dayRowData, TimelineElement.STYLE_DAY);
     }
     return nothing;
   }
 
-  shouldUpdate(changedProperties: any) {
+  shouldUpdate(changedProperties: PropertyValues<this>) {
     return changedProperties.has('resolution')
         || changedProperties.has('startDateTime')
         || changedProperties.has('endDateTime')
@@ -393,7 +390,7 @@ export class TimelineElement extends LitElement {
         ;
   }
 
-  willUpdate(changedProps: any) {
+  willUpdate(changedProps: PropertyValues<this>) {
     if (changedProps.has('resolution')) {
       this.minResolutionWidth = -1;
     }
@@ -418,20 +415,20 @@ export class TimelineElement extends LitElement {
     this.updateTimeLine(this.resolution, this.internalInclusiveStartDateTime, this.internalInclusiveEndDateTime, new DefaultLocaleDataProvider(this.locale, this.timeZone, this.firstDayOfWeek, this.twelveHourClock));
   }
 
-  protected updated(changedProps: any): void {
+  protected updated(): void {
     if(!(this.resolution) || !this.internalInclusiveStartDateTime || !this.internalInclusiveEndDateTime) {
       return;
     }
     if (this.resolution !== Resolution.Day && this.resolution !== Resolution.Week && this.resolution !== Resolution.Hour
         && !this.isMonthOrYearResolution()) {
-      console.log("TimelineElement resolution " + (this.resolution ? Resolution[this.resolution] : "null")
+      console.warn("TimelineElement resolution " + (this.resolution ? Resolution[this.resolution] : "null")
         + " is not supported");
       return;
     }
 
-    console.log("TimelineElement Constructed content.");
+    this.log("TimelineElement Constructed content.");
     this.updateWidths();
-    console.log("TimelineElement is updated for resolution " + Resolution[this.resolution] + ".");
+    this.log("TimelineElement is updated for resolution " + Resolution[this.resolution] + ".");
 
     this.registerScrollHandler();
   }
@@ -460,16 +457,16 @@ export class TimelineElement extends LitElement {
   updateTimeLine(resolution: Resolution, startDate: Date, endDate: Date,
                 localeDataProvider: ILocaleDataProvider) {
     if (!localeDataProvider) {
-      console.log("TimelineElement requires ILocaleDataProvider. Can't complete update(...) operation.");
+      console.warn("TimelineElement requires ILocaleDataProvider. Can't complete update(...) operation.");
       return;
     }
     this.clear();
-    console.log("TimelineElement content cleared.");
+    this.log("TimelineElement content cleared.");
 
     if(!(resolution) || !startDate || !endDate) {
       return;
     }
-    console.log("TimelineElement Updating content.");
+    this.log("TimelineElement Updating content.");
     
     this.localeDataProvider = localeDataProvider;
     this.resolution = resolution;
@@ -505,19 +502,18 @@ export class TimelineElement extends LitElement {
     if (this.scrollHandler) {
       return;
     }
-    const timeline = this;
     this.scrollContainer = this.setupScrollContainer();
-    this.scrollHandler = function (e: any) {
-      window.requestAnimationFrame(function () {
-        const container: any = timeline.scrollContainer;
-        const sl: number = container.scrollLeft || container.scrollX;
-        const st: number = container.scrollTop || container.scrollY;
-        if (sl != timeline.previousContainerScrollLeft) {
-          timeline.setScrollLeft(sl);
-          timeline.previousContainerScrollLeft = sl;
+    this.scrollHandler = () => {
+      window.requestAnimationFrame(() => {
+        const container = this.scrollContainer;
+        const sl: number = container instanceof Window ? container.scrollX : container.scrollLeft;
+        const st: number = container instanceof Window ? container.scrollY : container.scrollTop;
+        if (sl != this.previousContainerScrollLeft) {
+          this.setScrollLeft(sl);
+          this.previousContainerScrollLeft = sl;
         }
-        if (st != timeline.previousContainerScrollTop) {
-          timeline.previousContainerScrollTop = st;
+        if (st != this.previousContainerScrollTop) {
+          this.previousContainerScrollTop = st;
         }
       });
     };
@@ -525,16 +521,16 @@ export class TimelineElement extends LitElement {
   }
 
   setupScrollContainer(): HTMLElement | Window {
-    let scrollContainer;
+    let scrollContainer: HTMLElement;
     if(this.scrollContainerId) {
-      scrollContainer = this.getParentElement(this).querySelector('#' + this.scrollContainerId);
+      scrollContainer = this.getParentElement(this).querySelector<HTMLElement>('#' + this.scrollContainerId);
       if(!scrollContainer) {
-        scrollContainer = document.querySelector('#' + this.scrollContainerId);
+        scrollContainer = document.querySelector<HTMLElement>('#' + this.scrollContainerId);
       }
       if(scrollContainer) {
-        (<HTMLElement>scrollContainer).style.overflowX = "auto";
+        scrollContainer.style.overflowX = "auto";
       }
-    } 
+    }
     if(!scrollContainer) {
       scrollContainer = this.getParentElement(this);
       this.directlyInsideScrollContainer = true;
@@ -692,12 +688,19 @@ export class TimelineElement extends LitElement {
     return DateUtil.toNormalDate(zonedDate, this.localeDataProvider.getDaylightAdjustment(zonedDate));
   }
 
-  getParentElement(node: any): any {
-    let parent = node.parentNode;
-    if (!parent || parent.nodeType != 1) {
-      parent = null;
+  getParentElement(node: Node): HTMLElement {
+    const parent = node.parentNode;
+    if (!parent || parent.nodeType != Node.ELEMENT_NODE) {
+      return null;
     }
-    return parent;
+    return parent as HTMLElement;
+  }
+
+  /* Logs a diagnostic message when the debug property is set. */
+  private log(message: string) {
+    if (this.debug) {
+      console.log(message);
+    }
   }
 
   getDay(date: Date): string {
@@ -1129,8 +1132,10 @@ export class TimelineElement extends LitElement {
     const offset: number = p * left;
     const date: Date = new Date(this.internalInclusiveStartDateTime.getTime() + offset);
 
-    console.log("Zoned: " + this.localeDataProvider.formatDate(date, "dd. HH:mm") + "  DST: "
-      + this.localeDataProvider.getDaylightAdjustment(date) / 60000);
+    if (this.debug) {
+      this.log("Zoned: " + this.localeDataProvider.formatDate(date, "dd. HH:mm") + "  DST: "
+        + this.localeDataProvider.getDaylightAdjustment(date) / 60000);
+    }
     return date;
   }
 
@@ -1188,10 +1193,10 @@ export class TimelineElement extends LitElement {
    */
   updateWidths() {
       if (this.resolutionDiv == null) {
-          console.log("TimelineElement is not ready for updateWidths() call. Call update(...) instead.");
+          this.log("TimelineElement is not ready for updateWidths() call. Call update(...) instead.");
           return;
       }
-      console.log("TimelineElement Started updating widths.");
+      this.log("TimelineElement Started updating widths.");
 
       // start by clearing old content in resolution element
       while (this.resolutionDiv.firstChild) {
@@ -1258,7 +1263,7 @@ export class TimelineElement extends LitElement {
         this.updateSpacerBlocks(this.dayOrHourWidthPx);
       }
 
-      console.log("TimelineElement Widths are updated.");
+      this.log("TimelineElement Widths are updated.");
   }
 
   updateBlockWidths(rowData: BlockRowData) {
@@ -1367,7 +1372,7 @@ export class TimelineElement extends LitElement {
       this.resolutionDiv.appendChild(element);
     }
 
-    console.log(`TimelineElement Added ${blocks} visible timeline elements for resolution ${Resolution[this.resolution]}`);
+    this.log(`TimelineElement Added ${blocks} visible timeline elements for resolution ${Resolution[this.resolution]}`);
   }
 
   calculateMinimumResolutionBlockWidth(): number {
@@ -1455,7 +1460,7 @@ export class TimelineElement extends LitElement {
     this.style.setProperty("--timeline-col-position", "relative");
     this.style.setProperty("--timeline-col-left", left + "px");
 
-    console.log(`TimelineElement Updated visible timeline elements for horizontal scroll position ${left} (plus ${datePos-left} to center-of-first-block)`);
+    this.log(`TimelineElement Updated visible timeline elements for horizontal scroll position ${left} (plus ${datePos-left} to center-of-first-block)`);
   }
 
   showAllResolutionBlocks() {
@@ -1526,11 +1531,11 @@ export class TimelineElement extends LitElement {
     } else if (this.resolution == Resolution.Hour) {
       this.fillTimelineForHourResolution(startDate, endDate, left);
     } else {
-      console.log("TimelineElement resolution " + (this.resolution != null ? Resolution[this.resolution] : "null")
+      console.warn("TimelineElement resolution " + (this.resolution != null ? Resolution[this.resolution] : "null")
         + " is not supported");
       return;
     }
-    console.log("TimelineElement Filled new data and styles to visible timeline elements");
+    this.log("TimelineElement Filled new data and styles to visible timeline elements");
   }
 
   isFirstResBlockShort(): boolean {
@@ -1998,8 +2003,8 @@ export class TimelineElement extends LitElement {
         const visibleRangeNormalStartDate: Date = timeline.toNormalDate(startDate);
         if (timeline.normalStartDate.getTime() < visibleRangeNormalStartDate.getTime()) {
           let daysHidden: number = Math.floor(((visibleRangeNormalStartDate.getTime() - timeline.normalStartDate.getTime()) / DateTimeConstants.DAY_INTERVAL));
-          console.log("Days hidden: " + daysHidden);
-          console.log("firstWeekBlockHidden = " + timeline.firstWeekBlockHidden);
+          timeline.log("Days hidden: " + daysHidden);
+          timeline.log("firstWeekBlockHidden = " + timeline.firstWeekBlockHidden);
           if (daysHidden === 0) {
             return false;
           }
@@ -2027,7 +2032,7 @@ export class TimelineElement extends LitElement {
   }
 
   logIndexOutOfBounds(indexName: string, index: number, childCount: number) {
-    console.log(`${indexName} index ${index} out of bounds with childCount ${childCount}. Can't fill content.`);
+    this.log(`${indexName} index ${index} out of bounds with childCount ${childCount}. Can't fill content.`);
   }
 
   fillTimelineForHour(interval: number, startDate: Date, endDate: Date,
@@ -2159,5 +2164,11 @@ export class TimelineElement extends LitElement {
       resBlock.style.position = "relative";
       resBlock.style.left = left + "px";
     }
+  }
+}
+
+declare global {
+  interface HTMLElementTagNameMap {
+    'timeline-element': TimelineElement;
   }
 }
