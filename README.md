@@ -68,6 +68,7 @@ imported directly.
 | `twelvehourclock` | `twelveHourClock` | Show hours in 12 hour format. |
 | `currentdatevisible` | `currentDateVisible` | Highlight the current hour, day, week, month or year. |
 | `scrollcontainerid` | `scrollContainerId` | Id of the element whose horizontal scrolling the timeline follows. Defaults to the parent element. |
+| | `directlyInsideScrollContainer` | `true` (default) when the timeline is inside its scroll container. Set to `false` when it is outside, e.g. a header above the scrolling content (`scrollContainerId`): the timeline then moves itself to follow horizontal scrolling. |
 | `yearrowvisible`, `monthrowvisible` | `yearRowVisible`, `monthRowVisible` | Show the year and month header rows (default). Hide with `yearrowvisible="false"` / `monthrowvisible="false"`. |
 | | `monthNames` | Custom month names, January first. |
 | `debug` | `debug` | Log diagnostic messages to the browser console. |
