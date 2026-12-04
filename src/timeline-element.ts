@@ -169,6 +169,23 @@ export class TimelineElement extends LitElement {
 
   @property({ reflect: true }) scrollContainerId: string;
 
+  /**
+   * Whether the timeline is inside its scroll container (default). Set to
+   * false when the timeline is outside it, e.g. a header above a scrolling
+   * content area (`scrollContainerId`): the timeline then moves itself with
+   * `style.left` to follow the container's horizontal scrolling.
+   */
+  get directlyInsideScrollContainer(): boolean {
+    return this._directlyInsideScrollContainer;
+  }
+
+  set directlyInsideScrollContainer(value: boolean) {
+    this._directlyInsideScrollContainer = value;
+    this.applyScrollShift();
+  }
+
+  private _directlyInsideScrollContainer: boolean = true;
+
   /** Show the month header row. Visible by default; hide with `monthrowvisible="false"`. */
   @property({ converter: { fromAttribute: visibleUnlessFalse } }) monthRowVisible: boolean = true;
   /** Show the year header row. Visible by default; hide with `yearrowvisible="false"`. */
@@ -240,6 +257,10 @@ export class TimelineElement extends LitElement {
 
   private minResolutionWidth: number = -1;
   private positionLeft: number = 0;
+  /* True when the scroll container was found by scrollContainerId (not the parent element). */
+  private scrollContainerFoundById: boolean = false;
+  /* True while style.left is set by applyScrollShift(). */
+  private scrollShiftApplied: boolean = false;
 
   private firstWeekBlockHidden: boolean = false;
 
@@ -564,6 +585,7 @@ export class TimelineElement extends LitElement {
         scrollContainer.style.overflowX = "auto";
       }
     }
+    this.scrollContainerFoundById = !!scrollContainer;
     if(!scrollContainer) {
       scrollContainer = this.getParentElement(this);
       if(scrollContainer === document.body) {
@@ -1015,6 +1037,7 @@ export class TimelineElement extends LitElement {
           return;
       }
       this.positionLeft = left || 0;
+      this.applyScrollShift();
       // Throttle: while a refill is pending, it will pick up the latest positionLeft.
       // (Not a debounce: cancelling the pending refill on every scroll frame would
       // postpone refilling until scrolling stops, leaving empty blocks while scrolling.)
@@ -1026,6 +1049,20 @@ export class TimelineElement extends LitElement {
       }
   }
   
+  /*
+   * A timeline outside its scroll container (directlyInsideScrollContainer
+   * false) follows the container's horizontal scrolling by moving itself.
+   */
+  private applyScrollShift() {
+    if (!this.directlyInsideScrollContainer && this.scrollContainerFoundById) {
+      this.style.left = -this.positionLeft + "px";
+      this.scrollShiftApplied = true;
+    } else if (this.scrollShiftApplied) {
+      this.style.removeProperty('left');
+      this.scrollShiftApplied = false;
+    }
+  }
+
   /**
    * Re-calculates widths and re-renders the visible resolution blocks for the
    * current size of the parent element. Call it after the parent is resized.
