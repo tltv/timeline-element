@@ -188,6 +188,7 @@ customized with the following CSS custom properties (defaults in parentheses):
 | `--timeline-col-weekend` (`#ccc`) | Background of weekend resolution blocks. |
 | `--timeline-col-font-size` (`10px`) | Font size of resolution blocks. |
 | `--timeline-col-current` (`#ffe082`) | Background of the current-date highlight. |
+| `--timeline-col-current-color` (`inherit`) | Text color of the current-date highlight. |
 | `--timeline-border-color` (`#A9A9A9`) | Color of the borders between header row blocks and resolution blocks. |
 | `--timeline-col-min-width` | Minimum width of a day or hour block. |
 | `--timeline-col-week-min-width` | Minimum width of a week block. |
