@@ -82,6 +82,7 @@ function visibleUnlessFalse(value: string | null): boolean {
  * @cssprop [--timeline-col-weekend=#ccc] - Background of weekend resolution blocks.
  * @cssprop [--timeline-col-font-size=10px] - Font size of resolution blocks.
  * @cssprop [--timeline-col-current=#ffe082] - Background of the current-date highlight.
+ * @cssprop [--timeline-border-color=#A9A9A9] - Color of the borders between header row blocks and resolution blocks.
  * @cssprop --timeline-col-min-width - Minimum width of a day or hour block. Default: width of the text "MM".
  * @cssprop --timeline-col-week-min-width - Minimum width of a week block. Default: 4px per day.
  * @cssprop --timeline-col-month-min-width - Minimum width of a 30 day month block. Default: 4px per day.
@@ -306,7 +307,7 @@ export class TimelineElement extends LitElement {
         padding-left: 2px;
         text-overflow: ellipsis;
         white-space: nowrap;
-        border-right: 1px solid #A9A9A9;
+        border-right: 1px solid var(--timeline-border-color, #A9A9A9);
         box-sizing: border-box;
       }
       .year.spacer,
@@ -329,7 +330,7 @@ export class TimelineElement extends LitElement {
         height: 100%;
         float: left;
         overflow: hidden;
-        border-right: 1px solid #A9A9A9;
+        border-right: 1px solid var(--timeline-border-color, #A9A9A9);
         background-color: var(--timeline-col-background-color, #ddd);
         font-size: var(--timeline-col-font-size, 10px);
         text-align: center;

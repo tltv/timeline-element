@@ -6,6 +6,10 @@ project follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- `--timeline-border-color` CSS custom property.
+
 ## [1.1.2] - 2026-12-04
 
 ### Added

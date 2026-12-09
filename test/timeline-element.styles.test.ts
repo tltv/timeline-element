@@ -67,3 +67,19 @@ describe('minimum block widths', () => {
     expect(el.getResolutionWidth()).toBeCloseTo(3660, 0);
   });
 });
+
+describe('border color', () => {
+  test('defaults to #A9A9A9', async () => {
+    const el = await fixture({ ...range, resolution: Resolution.Day, endDateTime: '2020-01-31' });
+    expect(getComputedStyle(resolutionBlocks(el)[0]).borderRightColor).toBe('rgb(169, 169, 169)');
+    expect(getComputedStyle(rowBlocks(el, 'month')[0]).borderRightColor).toBe('rgb(169, 169, 169)');
+  });
+
+  test('--timeline-border-color sets the color of header row and resolution block borders', async () => {
+    const el = await fixture({ ...range, resolution: Resolution.Day, endDateTime: '2020-01-31' },
+      { containerStyle: '--timeline-border-color: rgb(1, 2, 3)' });
+    expect(getComputedStyle(resolutionBlocks(el)[0]).borderRightColor).toBe('rgb(1, 2, 3)');
+    expect(getComputedStyle(rowBlocks(el, 'month')[0]).borderRightColor).toBe('rgb(1, 2, 3)');
+    expect(getComputedStyle(rowBlocks(el, 'year')[0]).borderRightColor).toBe('rgb(1, 2, 3)');
+  });
+});
