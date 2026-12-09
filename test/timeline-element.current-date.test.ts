@@ -107,3 +107,30 @@ describe('currentDateVisible', () => {
     expect(currentIndexes(resolutionBlocks(el))).toEqual([]);
   });
 });
+
+describe('current-date text color', () => {
+  const day = { resolution: Resolution.Day, startDateTime: '2020-04-01', endDateTime: '2020-04-30', timeZone: 'UTC', currentDateVisible: true };
+  const hour = {
+    resolution: Resolution.Hour, startDateTime: '2020-04-10T00', endDateTime: '2020-04-10T05', timeZone: 'UTC', currentDateVisible: true,
+  };
+
+  test('inherits the text color by default', async () => {
+    vi.setSystemTime(new Date('2020-04-10T12:00:00Z'));
+    const el = await fixture(day, { containerStyle: 'color: rgb(4, 5, 6)' });
+    expect(getComputedStyle(resolutionBlocks(el)[9]).color).toBe('rgb(4, 5, 6)');
+  });
+
+  test('--timeline-col-current-color sets the text color of the highlighted resolution block', async () => {
+    vi.setSystemTime(new Date('2020-04-10T12:00:00Z'));
+    const el = await fixture(day, { containerStyle: 'color: rgb(4, 5, 6); --timeline-col-current-color: rgb(1, 2, 3)' });
+    expect(getComputedStyle(resolutionBlocks(el)[9]).color).toBe('rgb(1, 2, 3)');
+    expect(getComputedStyle(resolutionBlocks(el)[8]).color).toBe('rgb(4, 5, 6)');
+  });
+
+  test('--timeline-col-current-color sets the text color of the highlighted day in the day row', async () => {
+    vi.setSystemTime(new Date('2020-04-10T03:15:00Z'));
+    const el = await fixture(hour, { containerStyle: 'color: rgb(4, 5, 6); --timeline-col-current-color: rgb(1, 2, 3)' });
+    expect(currentIndexes(rowBlocks(el, 'day'))).toEqual([0]);
+    expect(getComputedStyle(rowBlocks(el, 'day')[0]).color).toBe('rgb(1, 2, 3)');
+  });
+});

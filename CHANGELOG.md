@@ -6,6 +6,10 @@ project follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- `--timeline-col-current-color` CSS custom property.
+
 ## [1.1.3] - 2026-12-09
 
 ### Added
