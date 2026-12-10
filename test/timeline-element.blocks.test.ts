@@ -124,6 +124,33 @@ describe('Week resolution', () => {
     expect(internals(el).firstResBlockCount).toBe(5);
     expect(internals(el).lastResBlockCount).toBe(4);
   });
+
+  test.each([
+    ['Sunday', 1],
+    ['Monday', 2],
+  ])('even weeks stay on the same weeks while scrolling (%s start)', async (_name, firstDayOfWeek) => {
+    // Wed 2020-04-01 .. 2020-12-31 overflows the 300px container. Block index
+    // from the start of the range is derived from each block's first visible day.
+    const el = await fixture({ ...props, endDateTime: '2020-12-31', firstDayOfWeek }, { width: 300 });
+    expect(el.isTimelineOverflowingHorizontally()).toBe(true);
+    const rangeStart = Date.UTC(2020, 3, 1);
+    // Days in the first (short) block: Sunday start Apr 1-4, Monday start Apr 1-5.
+    const firstBlockDays = firstDayOfWeek === 1 ? 4 : 5;
+    const blockIndexOf = (day: number) => (day < firstBlockDays ? 0 : 1 + Math.floor((day - firstBlockDays) / 7));
+    const width = el.getResolutionWidth();
+    for (let left = 0; left < width - 300; left += 37) {
+      el.setScrollLeft(left);
+      await new Promise((resolve) => setTimeout(resolve, 30));
+      const blocks = resolutionBlocks(el).filter((b) => b.textContent);
+      expect(blocks.length).toBeGreaterThan(0);
+      // The first rendered block's first day is found from its position.
+      const firstDay = Math.round((el.getDateForLeftPosition(blocks[0].getBoundingClientRect().left - el.resolutionDiv.getBoundingClientRect().left + 1).getTime() - rangeStart) / 86400000 - 0.5);
+      const firstIndex = blockIndexOf(Math.max(0, firstDay));
+      const actual = blocks.map((b) => b.classList.contains('even'));
+      const expected = blocks.map((_b, i) => (firstIndex + i) % 2 === 1);
+      expect(actual, `scrollLeft ${left}`).toEqual(expected);
+    }
+  });
 });
 
 describe('Hour resolution', () => {

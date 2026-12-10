@@ -10,6 +10,10 @@ project follows [Semantic Versioning](https://semver.org/).
 
 - `--timeline-col-current-color` CSS custom property.
 
+### Fixed
+
+- Week resolution: the `even` style no longer moves to other weeks while scrolling horizontally.
+
 ## [1.1.3] - 2026-12-09
 
 ### Added
