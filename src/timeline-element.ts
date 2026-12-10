@@ -1184,7 +1184,10 @@ export class TimelineElement extends LitElement {
         // blocks need to be scaled up to fit the screen
         blocks = this.resolutionBlockCount;
       } else {
-        blocks += 2;
+        // Partly visible blocks on both sides. In Week resolution the rendered
+        // row can start up to one short first week plus one week before the
+        // scroll position, which needs one block more.
+        blocks += (this.resolution === Resolution.Week) ? 3 : 2;
       }
     }
 
@@ -1265,7 +1268,10 @@ export class TimelineElement extends LitElement {
 
     const containerWidth: number = ElementUtil.getWidth(this.getParentElement(this));
     this.fillTimelineForResolution(blocks, leftDate,
-      new Date(Math.min(this.internalInclusiveEndDateTime.getTime(), this.getDateForLeftPositionNoticeDST(datePos + containerWidth, noticeDst).getTime())));
+      // Fill past the visible right edge by one day (or hour) so the block at the edge is
+      // included. 'left' (and datePos) can be more than a block before positionLeft.
+      new Date(Math.min(this.internalInclusiveEndDateTime.getTime(),
+        this.getDateForLeftPositionNoticeDST(positionLeftSnapshot + containerWidth + this.dayOrHourWidthPx, noticeDst).getTime())));
 
     this.style.setProperty("--timeline-col-position", "relative");
     this.style.setProperty("--timeline-col-left", left + "px");
@@ -1582,6 +1588,8 @@ export class TimelineElement extends LitElement {
       lastDay--;
     }
     lastDay = Math.max(firstDay, lastDay);
+    // endDate is either the end of the visible area or the end of the range.
+    const rangeEnd: boolean = endDate.getTime() >= this.internalInclusiveEndDateTime.getTime();
 
     const week: boolean = this.resolution === Resolution.Week;
     let dayCounter: number = this.getFirstDayOfVisibleRange(startDate);
@@ -1622,8 +1630,8 @@ export class TimelineElement extends LitElement {
           if (blocks.length > 0) {
             if (firstWeek && (weekday === Weekday.Last || lastBlock)) {
               blocks[0].first = true;
-            } else if (lastBlock) {
-              blocks[blocks.length - 1].last = true;
+            } else if (lastBlock && rangeEnd && this.isValidChildIndex(weekIndex, blocks.length)) {
+              blocks[weekIndex].last = true;
             }
           }
         }

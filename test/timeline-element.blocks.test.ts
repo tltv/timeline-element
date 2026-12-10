@@ -151,6 +151,30 @@ describe('Week resolution', () => {
       expect(actual, `scrollLeft ${left}`).toEqual(expected);
     }
   });
+
+  test.each([
+    ['Sunday', 1],
+    ['Monday', 2],
+  ])('week blocks cover the visible area while scrolling (%s start)', async (_name, firstDayOfWeek) => {
+    // Wed 2020-04-01 .. Thu 2020-12-31: short first and last weeks.
+    const el = await fixture({ ...props, endDateTime: '2020-12-31', firstDayOfWeek }, { width: 300 });
+    expect(el.isTimelineOverflowingHorizontally()).toBe(true);
+    const width = el.getResolutionWidth();
+    const lefts = [...Array.from({ length: Math.ceil((width - 300) / 37) }, (_, i) => i * 37), width - 300];
+    for (const left of lefts) {
+      el.setScrollLeft(left);
+      await new Promise((resolve) => setTimeout(resolve, 30));
+      const origin = el.resolutionDiv.getBoundingClientRect().left;
+      const blocks = resolutionBlocks(el).filter((b) => b.textContent);
+      const right = blocks[blocks.length - 1].getBoundingClientRect().right - origin;
+      expect(right, `scrollLeft ${left}`).toBeGreaterThanOrEqual(left + 300);
+    }
+    // Scrolled to the end: the short last week ends exactly at the timeline's end.
+    const blocks = resolutionBlocks(el).filter((b) => b.textContent);
+    const last = blocks[blocks.length - 1];
+    expect(last.classList.contains('l-col')).toBe(true);
+    expect(last.getBoundingClientRect().right - el.resolutionDiv.getBoundingClientRect().left).toBeCloseTo(width, 0);
+  });
 });
 
 describe('Hour resolution', () => {
