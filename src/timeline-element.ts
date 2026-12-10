@@ -264,8 +264,6 @@ export class TimelineElement extends LitElement {
   /* True while style.left is set by applyScrollShift(). */
   private scrollShiftApplied: boolean = false;
 
-  private firstWeekBlockHidden: boolean = false;
-
   private lazyResolutionPaint: ReturnType<typeof setTimeout>;
 
   private scrollHandler: () => void;
@@ -1251,7 +1249,6 @@ export class TimelineElement extends LitElement {
   private showResolutionBlocksOnView(blocks: ResolutionBlock[]) {
     const positionLeftSnapshot: number = this.positionLeft;
     let datePos: number = positionLeftSnapshot;
-    this.firstWeekBlockHidden = false;
 
     let left: number = Math.floor(positionLeftSnapshot);
     if (positionLeftSnapshot > 0 && this.resBlockWidthPx > 0) {
@@ -1376,7 +1373,6 @@ export class TimelineElement extends LitElement {
     overflow = positionLeft % this.resBlockWidthPx;
     if (firstResBlockShort) {
       overflow += firstBlockWidth;
-      this.firstWeekBlockHidden = true;
     }
     return overflow;
   }
@@ -1642,36 +1638,19 @@ export class TimelineElement extends LitElement {
     }
   }
 
-  private calcDaysLeftInFirstWeek(startDay: number): number {
-    let daysLeftInWeek: number = 0;
-    if (startDay != this.firstDayOfWeek) {
-      for (let i = startDay; ; i++) {
-        daysLeftInWeek++;
-        if (Math.max(i % 8, 1) === this.lastDayOfWeek) {
-          break;
-        }
-      }
-    }
-    return daysLeftInWeek;
-  }
-
-  /* True when the first visible week block is an even block counted from the start of the range. */
+  /*
+   * True when the week block containing the first visible day is an even block
+   * counted from the start of the range. startDay is the weekday of the range's
+   * first day; the first block covers the days from it to the end of its week.
+   */
   private isEvenWeek(startDate: Date, startDay: number): boolean {
     const visibleRangeNormalStartDate: Date = this.toNormalDate(startDate);
     if (this.normalStartDate.getTime() < visibleRangeNormalStartDate.getTime()) {
-      let daysHidden: number = Math.floor(((visibleRangeNormalStartDate.getTime() - this.normalStartDate.getTime()) / DateTimeConstants.DAY_INTERVAL));
-      this.log("Days hidden: " + daysHidden);
-      this.log("firstWeekBlockHidden = " + this.firstWeekBlockHidden);
-      if (daysHidden === 0) {
-        return false;
-      }
-      const daysLeftInFirstWeek: number = this.calcDaysLeftInFirstWeek(startDay);
-      if (daysHidden > daysLeftInFirstWeek) {
-        daysHidden -= daysLeftInFirstWeek;
-      }
-      const weeks: number = daysHidden / DateTimeConstants.DAYS_IN_WEEK;
-      const even: boolean = (weeks % 2) === 1;
-      return (this.firstWeekBlockHidden) ? !even : even;
+      const daysHidden: number = Math.floor(((visibleRangeNormalStartDate.getTime() - this.normalStartDate.getTime()) / DateTimeConstants.DAY_INTERVAL));
+      // Days of the range's first week that are before the range start.
+      const daysBeforeRangeInFirstWeek: number = (startDay - this.localeDataProvider.getFirstDayOfWeek() + DateTimeConstants.DAYS_IN_WEEK) % DateTimeConstants.DAYS_IN_WEEK;
+      const weekIndex: number = Math.floor((daysHidden + daysBeforeRangeInFirstWeek) / DateTimeConstants.DAYS_IN_WEEK);
+      return (weekIndex % 2) === 1;
     }
     return false;
   }
