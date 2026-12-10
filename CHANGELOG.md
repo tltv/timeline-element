@@ -13,6 +13,7 @@ project follows [Semantic Versioning](https://semver.org/).
 ### Fixed
 
 - Week resolution: the `even` style no longer moves to other weeks while scrolling horizontally.
+- Week resolution: the last week is no longer cut short, leaving empty space after it, when scrolling horizontally.
 
 ## [1.1.3] - 2026-12-09
 
