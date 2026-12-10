@@ -6,6 +6,8 @@ project follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.1.4] - 2026-12-10
+
 ### Added
 
 - `--timeline-col-current-color` CSS custom property.
@@ -160,7 +162,8 @@ to the public API.
 Changes before 1.0.25 are not listed here; see the
 [commit history](https://github.com/tltv/timeline-element/commits/master).
 
-[Unreleased]: https://github.com/tltv/timeline-element/compare/v1.1.3...HEAD
+[Unreleased]: https://github.com/tltv/timeline-element/compare/v1.1.4...HEAD
+[1.1.4]: https://github.com/tltv/timeline-element/compare/v1.1.3...v1.1.4
 [1.1.3]: https://github.com/tltv/timeline-element/compare/v1.1.2...v1.1.3
 [1.1.2]: https://github.com/tltv/timeline-element/compare/v1.1.1...v1.1.2
 [1.1.1]: https://github.com/tltv/timeline-element/compare/v1.1.0...v1.1.1
