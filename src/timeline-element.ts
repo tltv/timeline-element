@@ -728,6 +728,17 @@ export class TimelineElement extends LitElement {
     return dayCounter == 1 || dayCounter == 7;
   }
 
+  /*
+   * Days from a day (dayCounter 1 = Sunday ... 7 = Saturday) to the Monday of
+   * the same calendar week, where weeks start on firstDayOfWeek.
+   */
+  private daysToMonday(dayCounter: number): number {
+    const firstDayOfWeek = this.localeDataProvider.getFirstDayOfWeek();
+    const daysFromWeekStart = (dayCounter - firstDayOfWeek + 7) % 7;
+    const mondayFromWeekStart = (2 - firstDayOfWeek + 7) % 7;
+    return mondayFromWeekStart - daysFromWeekStart;
+  }
+
   private getWeekday(dayCounter: number): Weekday {
       if (dayCounter === this.localeDataProvider.getFirstDayOfWeek()) {
           return Weekday.First;
@@ -1616,8 +1627,10 @@ export class TimelineElement extends LitElement {
         let filled: boolean = true;
         if (index == 0 || weekday == Weekday.First) {
           if (this.isValidChildIndex(weekIndex, blocks.length)) {
-            // caption is the week of the block's first visible day
-            blocks[weekIndex] = { caption: String(isoWeekOfYear(date.year, date.month, date.day)), even };
+            // caption is the ISO week of the Monday in the block's calendar week,
+            // so Sunday-start weeks get the same number as Monday-start ones
+            const monday = fromEpochDay(day + this.daysToMonday(dayCounter));
+            blocks[weekIndex] = { caption: String(isoWeekOfYear(monday.year, monday.month, monday.day)), even };
           } else {
             this.logIndexOutOfBounds("week", weekIndex, blocks.length);
             filled = false;

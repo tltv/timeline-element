@@ -100,17 +100,30 @@ describe('Week resolution', () => {
     expect(blocks[4].classList.contains('l-col')).toBe(true);
   });
 
-  test('captions are ISO week numbers of the first day in each block', async () => {
+  test('captions are ISO week numbers of the Monday in each block', async () => {
     const el = await fixture(props);
-    // Sunday-start weeks: Sunday Apr 5 still belongs to ISO week 14.
-    expect(captions(resolutionBlocks(el))).toEqual(['14', '14', '15', '16', '17']);
+    // Sunday-start weeks: block Apr 5-11 starts on a Sunday of ISO week 14,
+    // but six of its days (Mon Apr 6 onward) are ISO week 15.
+    expect(captions(resolutionBlocks(el))).toEqual(['14', '15', '16', '17', '18']);
+  });
+
+  test('Sunday-start and Monday-start weeks get the same numbers', async () => {
+    const sunday = await fixture(props);
+    const monday = await fixture({ ...props, firstDayOfWeek: 2 });
+    expect(captions(resolutionBlocks(monday))).toEqual(['14', '15', '16', '17', '18']);
+    expect(captions(resolutionBlocks(sunday))).toEqual(captions(resolutionBlocks(monday)));
+  });
+
+  test('Sunday-start week Dec 13-19 2026 is ISO week 51', async () => {
+    const el = await fixture({ ...props, startDateTime: '2026-12-13', endDateTime: '2026-12-19' });
+    expect(captions(resolutionBlocks(el))).toEqual(['51']);
   });
 
   test.each(['Pacific/Kiritimati', 'Pacific/Pago_Pago'])('week boundaries and numbers follow the timeline time zone %s', async (timeZone) => {
     const el = await fixture({ ...props, timeZone });
     expect(internals(el).firstResBlockCount).toBe(4);
     expect(internals(el).lastResBlockCount).toBe(5);
-    expect(captions(resolutionBlocks(el))).toEqual(['14', '14', '15', '16', '17']);
+    expect(captions(resolutionBlocks(el))).toEqual(['14', '15', '16', '17', '18']);
   });
 
   test('even weeks alternate', async () => {
