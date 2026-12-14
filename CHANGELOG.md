@@ -6,6 +6,10 @@ project follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- Week numbers in week resolution were one week too low when weeks start on Sunday.
+
 ## [1.1.4] - 2026-12-10
 
 ### Added
